@@ -3,6 +3,7 @@ For each dataset, method and K = 2..8 (own-pose NU class maps nu_<m>_K<K>_g<i> i
   V_cov  = sum_h f_h max_c cc(c,h)    every heteroref state found (weighted by heteroref class size f_h)
   V_prec = sum_c q_c max_h cc(c,h)    every class map heteroref-like (weighted by class size q_c)
   S      = sum_h min(p_h, f_h)        size agreement on the heteroref partition; p_h = summed size of the classes whose closest map is h
+  S_rev  = sum_c min(r_c, q_c)        the same on our partition (heteroref classes assigned to their closest class); (S + S_rev) / 2 penalises over-splitting
   R      = ARI of particle labels, start_<m> vs start_<m>_s1
 variant_table.json: per method, means over datasets of [(V_cov + V_prec) / 2, S, R] over K = 2..8 ("all") and at the
 chosen K = elbow of start_ica in every dataset ("elbow"), so all methods are compared at the same K.
@@ -29,9 +30,9 @@ for ds, hn in HET.items():
             ck = [f"nu_{m}_K{K}_g{i}" for i in range(K)]
             if not all(k in col and k in cc for k in ck): continue
             n = [col[k]["n"] for k in ck]; q = np.array(n, float) / sum(n); C = np.array([[cc[c][h] for h in hk] for c in ck]); a = C.argmax(1)
-            p = np.array([q[a == h].sum() for h in range(len(hk))]); l0, l1 = labels(ds, f"start_{m}", K), labels(ds, f"start_{m}_s1", K)
+            p = np.array([q[a == h].sum() for h in range(len(hk))]); r_ = np.array([fh[C.argmax(0) == c].sum() for c in range(K)]); l0, l1 = labels(ds, f"start_{m}", K), labels(ds, f"start_{m}_s1", K)
             out[ds]["rows"][f"{m}_K{K}"] = r = dict(m=m, K=K, n=n, res=[col[k]["fsc"]["masked"] for k in ck], C=C.round(3).tolist(), match=a.tolist(), p=p.round(3).tolist(),
-                                                     V_cov=round(float(fh @ C.max(0)), 3), V_prec=round(float(q @ C.max(1)), 3), S=round(float(np.minimum(p, fh).sum()), 3),
+                                                     V_cov=round(float(fh @ C.max(0)), 3), V_prec=round(float(q @ C.max(1)), 3), S=round(float(np.minimum(p, fh).sum()), 3), S_rev=round(float(np.minimum(r_, q).sum()), 3),
                                                      R=None if l0 is None or l1 is None else round(ari(l0, l1), 3))
             print(ds, m, K, r["V_cov"], r["V_prec"], r["S"], r["R"])
 json.dump(out, open(f"{MAPS}/variant_scores.json", "w"), indent=0)

@@ -1,173 +1,138 @@
-# cryoem-classification
+# Label-free conformational classes of CFTR from cryo-EM
 
-Label-free conformational classification of hCFTR cryo-EM particles.
+**TL;DR.** The CFTR chloride channel flexes between conformations, and standard cryo-EM classification needs reference structures chosen by the user. **RPC** (residual-PCA clustering) needs none: it fits a probabilistic PCA to the image residuals at fixed poses, starts the clustering axis with ICA, and cuts classes on back-projected half maps, choosing the number of classes by a half-map variance elbow. On four CFTR datasets (230–300k particles each) it recovers 9 of 13 classes at map correlation ≥ 0.7 with cryoSPARC heterogeneous-refinement classes (used only for evaluation), at 2.8–4.1 Å, and it is reproducible across independent seeds (label ARI 0.42–0.66).
 
-The core is **RPC (residual-PCA clustering)**: a probabilistic PCA fitted directly to the whitened residuals between each particle image and the projection of a reference map, at fixed consensus poses. A starting axis orders the particles, a conditioned search adds further coordinates, classes are cut in that coordinate space, and every class is refined in cryoSPARC to a final map.
+## ICA maps
 
-- **Measured on maps, not particle scores.** Decisions are made on back-projected half maps of the real images, so they can be checked between independent halves.
-- **One residual model, several starting axes.** The variants differ only in how the first coordinate is read off the residual model (table below).
-- **Reference classes for evaluation only.** cryoSPARC heterogeneous-refinement classes are refined by the same route and compared at the end. They never feed a fit, a mask or a choice.
+![ICA maps](reference/figures/ica_maps.png)
 
-## Pipeline
+*Label-free ICA classes at the chosen K, each refined independently. Under each map: share of particles and resolution.*
 
-| Stage | Folder | What it does |
+## Background
+
+CFTR is an ATP-gated ion channel whose defects cause cystic fibrosis. Its two nucleotide-binding domains (NBDs) open and close against a transmembrane core, so a cryo-EM dataset is a continuum of shapes, not a few discrete ones. Supervised classification (heterogeneous refinement) depends on starting references and on a user-chosen number of classes. RPC removes both choices and asks how much structure the images support by themselves.
+
+## Method
+
+| Step | Folder | What it does |
 |---|---|---|
-| 0 | `pipeline/0_consensus` | consensus NU poses → 128 px stack, `poses.pkl`, `ctf.pkl`, STAR |
-| 1 | `pipeline/1_envelope` | protein envelope and TMD1 / NBD1 / TMD2 / NBD2 regions from a fitted model (6MSM, 5UAK or the lab model) |
-| 2 | `pipeline/2_train` | *optional:* cryoDRGN RAE / VAE / AE trainers, only for the `latent` and volume-PC starts |
-| 3 | `pipeline/3_scores` | starting axis (`start.py`, one per variant) |
-| 4 | `pipeline/4_residual` | residual model (`residual_ppca.py`), sharpening of the start (`sharpen.py`), optional per-domain / per-subset fits |
-| 5 | `pipeline/5_search` | fully conditioned search for further coordinates |
-| 6 | `pipeline/6_classes` | classes on the cell maps for K = 1..10, K scan, K rules across variants and seeds (`krules.py`), seed reproducibility, variant gate, optional soft windows |
-| 7 | `pipeline/7_refine` | label sets → STARs (`stars.py`) → final class maps (`maps/`) |
-| 8 | `pipeline/8_compare` | evaluation only: map-vs-map correlations (`cc_all.py`), variant scores against heteroref and seeds (`score_variants.py`), domain occupancy, selection-bias checks (`bias/`) |
-| 9 | `pipeline/9_volumes` | how many structurally distinct volumes a variant finds: grow K, keep new structure, merge duplicates |
-| 10 | `pipeline/10_physics` | physical plausibility of the state count: free-energy basins and domain poses against thermal motion |
+| 1 | `pipeline/0_consensus`, `1_envelope` | Consensus refinement poses; protein envelope and domain masks from a fitted PDB model |
+| 2 | `pipeline/3_scores`, `4_residual` | Residual model; ICA starting coordinate |
+| 3 | `pipeline/5_search` | Search for further coordinates, conditioned on those already found |
+| 4 | `pipeline/6_classes` | Classes by k-means on back-projected half maps; choice of K |
+| 5 | `pipeline/7_refine` | Each class refined from the consensus map (non-uniform refinement in cryoSPARC) |
+| 6 | `pipeline/8_compare`, `9_volumes`, `10_physics` | Evaluation against heterogeneous refinement, distinct-volume and physical-plausibility checks |
 
-`pipeline/run_model.sh` runs stages 3–6 for one run (`pipe_worker.sh` queues runs). `tools/deck` builds the slide decks; `diagnostics/` holds evaluation-only checks; `legacy/` holds earlier approaches.
-
-### Residual model (`4_residual/residual_ppca.py`)
-
-The particles are split into equal-count cells $c(i)$ along the current coordinates, and $m_c$ is the back-projected map of cell $c$. A $K$-direction PPCA is fitted by EM to the whitened residuals in the 50–7 Å band:
+**Residual model.** Particles are split into equal-count cells $c(i)$ along the current coordinates, and $m_c$ is the back-projected map of cell $c$. A $K$-direction probabilistic PCA (Tipping & Bishop) is fitted by EM to the whitened residuals in the 50–7 Å band:
 
 $$y_i = a_i c_i P_i\Big(m_{c(i)}+\sum_{k=1}^{K} z_{ik}u_k\Big)+\varepsilon$$
 
-Here $P_i$ is the projection at the fixed pose, $c_i$ the CTF and $a_i$ a per-particle scale. The eigen-volumes $u_k$ are confined to the protein envelope (or to one domain), and the M-step is one $K\times K$ normal equation per Fourier voxel. Directions learned on one half of the particles score the other half. With random cells (`start.py rand`) every cell map is the consensus, giving the unconditioned coordinates $z^{(0)}$ that all network-free starts use.
+$P_i$ is the projection at the fixed pose, $c_i$ the CTF, $a_i$ a per-particle scale and $u_k$ eigen-volumes confined to the protein envelope. Directions learned on one half of the particles score the other half.
 
-After the start, `sharpen.py` refines the axis against the images: it regresses each cell's position on the line between the two end maps, cross-fitted between halves. `5_search/search.py` then adds coordinates one round at a time, each the most half-map-reproducible direction left after conditioning on the earlier ones (permutation null, stop at p > 0.05). `6_classes/classes.py` groups 300 cells by weighted k-means **on their maps**, for K = 1..10.
+**Starting coordinate.** Seven ways to read the first coordinate from the residual coefficients were compared: PCA, ICA, k-means codebook, diffusion map, MLP autoencoder, Dirichlet-process mixture and UMAP, plus a random-direction control. ICA takes the most bimodal independent component (FastICA, Sarle's coefficient). Everything downstream is shared.
 
-### Variants (starting axis, `MP_START`)
+**Choosing K.** The within-class variance is measured from cross products of two independent half maps, so noise does not lower it. K is the elbow of this curve, with no reference input.
 
-| `MP_START` | Name | Main coordinate from $z^{(0)}$ |
+## Datasets and baselines
+
+| Dataset | Particles | Consensus resolution |
 |---|---|---|
-| `free` | RPC | linear PCA, PC1 (3DVA-like) |
-| `vq` | RPC-codebook | k-means codebook of 300 cells → back-projected cell maps → map PCA; particle score = mean over its 8 nearest cells |
-| `diffmap` | RPC-diffusion map | spectral embedding of a k-NN graph (30 k subsample), extended by distance-weighted k-NN regression |
-| `mlp` | RPC-MLP | denoising autoencoder 8→128→128→**1**→128→128→8; the bottleneck is a principal curve |
-| `ica` | RPC-ICA | FastICA; the most bimodal independent component (Sarle's coefficient) |
-| `gmm` | RPC-mixture | Dirichlet-process Gaussian mixture; posterior log-odds between the two heaviest components |
-| `umap` | RPC-UMAP | 1-D UMAP of a 50 k subsample, extended by k-NN regression |
-| `randdir` | control | a random direction in $z^{(0)}$; tests whether the choice of start matters |
-| `latent` | cryoDRGN latent | PCA of a trained cryoDRGN encoder latent (needs stage 2) |
-| unset | cryoDRGN volume-PC | PCA of 2,000 decoded medoid maps (needs stage 2) |
+| WT + ATP | 230k | 3.16 Å |
+| WT + T2a nanobody | 298k | 2.86 Å |
+| F508del/E1371W + ATP | 229k | 3.49 Å |
+| E1371Q + ATP | 300k | 2.80 Å |
 
-All variants share stages 4–7 unchanged. Options available to any variant:
-- per-domain residual fits (`4_residual/domains`);
-- fits inside a particle subset (`MCR_SUBSET`);
-- variable-size soft windows along any coordinate (`6_classes/windows`);
-- fixed-pose particle reassignment (`MP_REASSIGN=1`).
+**Baseline:** cryoSPARC heterogeneous refinement, with each class refined by the same route as ours. It is never used to fit, mask or choose anything. A class map is compared with a baseline map by the correlation of their difference maps from the consensus (8 Å, inside the envelope).
 
-## Reproducibility
+## Results
 
-- **Half maps everywhere.** Residual-model folds are compared by principal angles. Search rounds use cross-products of independent half maps. A K passes the scan (`kselect.py`) only if every class map reproduces between halves ($cc\ge0.9$), every class's own component reproduces ($\ge0.5$), and the smallest class holds ≥ 4 % of the particles.
-- **Seed replicates.** `MP_SEED=1` repeats a run with new random cells, k-means, subsamples and network initialisation (`start_<m>_s1`). `repro.py` matches classes and search rounds between seeds. `variant_gate.py` applies criteria fixed before the runs: a variant must reproduce across seeds, keep ≥ 2 rounds, differ from RPC, and beat the `randdir` control on more datasets.
-- **Distinct volumes (`9_volumes`).** Three label-free definitions, none with a user threshold:
-  1. **Seed-reproducible:** a new map's residual structure, after a non-negative fit by the volumes already found, must pass a 3D Laplacian-of-Gaussian blob test against its own half-map noise (phase-randomized null, family-wise 5 %). It must also reappear in the independent seed-1 run.
-  2. **Effect size:** the same blob test, plus residual signal at least the noise of one class map.
-  3. **Continuum:** equal-population bins along the main coordinate (`ktraj.py`), refined as an ordered series.
+**Which starting coordinate?** Scored on the four datasets for K = 2–8 against the baseline classes and against a second seed. *Volume*: class-map similarity to the baseline. *Size*: agreement of class sizes after assigning each class to its closest baseline map, so different K are comparable. *Seed*: adjusted Rand index of particle labels between two seeds.
 
-  `kpop.py` adds a dip test for separate particle populations.
-- **Physics check (`10_physics`).**
-  - `fes.py` counts free-energy basins, $G=-\ln p$, along the leading coordinates. The bandwidth is chosen by held-out likelihood, and each barrier must survive a particle bootstrap.
-  - `domfit.py` fits TMD1, TMD2, NBD1 and NBD2 as rigid bodies into every class map and its half maps. It counts two maps as one state when their domain poses differ by less than the thermal fluctuation of an anisotropic network model plus fit noise.
-- **Selection bias (`8_compare/bias`).**
-  - `hold`: classes scored on half the Fourier pixels and reconstructed from the other half.
-  - `nullseed`: a homogeneous simulation with the real poses, CTFs and noise, sorted the same way.
-
-  Both should be run alongside any comparison of class maps.
-- **Fixed seeds** in every random step. Every stage skips work whose output exists, so a rerun reproduces and extends the same files.
-
-## Variant choice and K (2026-12-01)
-
-Datasets: WT + ATP (`J4001`), WT + T2a nanobody (`J4624`), F508del/E1371W + ATP (`J2708`), E1371Q + ATP (`J399`). Every class map is an own-pose NU refinement; heteroref classes are refined by the same route and used only here.
-
-**Scores** (`8_compare/score_variants.py`; cc = correlation of (map − consensus) difference maps at 8 Å inside the envelope):
-- **Volume** $V=\tfrac12(V_{cov}+V_{prec})$, with $V_{cov}=\sum_h f_h\max_c cc(c,h)$ (every heteroref state found) and $V_{prec}=\sum_c q_c\max_h cc(c,h)$ (every class heteroref-like).
-- **Size** $S=\sum_h\min(p_h,f_h)$: each class is assigned to its most similar heteroref map and $p_h$ sums the sizes assigned to $h$. Sizes are compared on the heteroref partition, so K = 2 and K = 8 are compared fairly.
-- **Reproducibility** $R$: ARI of particle labels between `start_<m>` and the independent seed `start_<m>_s1`.
-
-| Start | V (K 2–8) | S (K 2–8) | R (K 2–8) | V · S · R at chosen K |
+| Start | Volume | Size | Seed | At chosen K (V · S · seed) |
 |---|---|---|---|---|
 | **ICA** | 0.74 | 0.73 | **0.44** | **0.76 · 0.78 · 0.57** |
-| PCA (RPC) | 0.74 | 0.73 | 0.43 | 0.75 · 0.73 · 0.57 |
+| PCA | 0.74 | 0.73 | 0.43 | 0.75 · 0.73 · 0.57 |
 | codebook | 0.74 | 0.75 | 0.38 | 0.76 · 0.76 · 0.49 |
 | mixture | 0.75 | 0.73 | 0.35 | 0.77 · 0.77 · 0.46 |
 | diffusion map | 0.74 | 0.73 | 0.35 | 0.77 · 0.79 · 0.44 |
 | UMAP | 0.73 | 0.77 | 0.32 | 0.76 · 0.79 · 0.40 |
 | MLP | 0.74 | 0.70 | 0.27 | 0.76 · 0.77 · 0.31 |
 
-Volume similarity ties across variants (spread 0.02 against a seed-to-seed noise of ±0.03), so reproducibility decides. **ICA** is the most reproducible and has the best combined score at the chosen K, so it is the default start.
+Volume similarity ties (spread 0.02, seed-to-seed noise ±0.02), so reproducibility decides: **ICA is the default**.
 
-**K** (`6_classes/krules.py`, no heteroref input). Rules were judged by agreement between seeds and by the maps they give:
+**How many classes?** Rules that use no baseline information were compared on whether a second seed gives the same K, and on how well the resulting classes match the baseline (size counted in both directions, so over-splitting is penalised).
 
-| Rule | K (WT / T2a / F508del / E1371Q) | same K on seed 1 |
-|---|---|---|
-| **elbow of the half-map within-class variance** | **3 / 3 / 3 / 4** | **4/4** (26 of 28 variant × dataset runs) |
-| weakest class's own component halves | 3 / 3 / 3 / 5 | 2/4 |
-| classes reproduced across seeds | 5 / 5 / 5 / 5 | – |
-| thermally distinct domain fits (`domfit.py`) | 4 / 2 / 3 / 1 | – |
-| distinct-volume growth (`9_volumes`) | no stop up to 12 | – |
-| half-map cross-validation | 10 / 10 / 10 / 10 | – |
+| Rule | K (WT / T2a / F508del / E1371Q) | Same K on seed 2 | Volume | Size |
+|---|---|---|---|---|
+| **Elbow of half-map variance** | **3 / 3 / 3 / 4** | **4/4** | 0.76 | **0.83** |
+| Weakest class halves | 3 / 3 / 3 / 5 | 2/4 | 0.76 | 0.80 |
+| Seed-reproducible classes | 5 / 5 / 5 / 5 | – | 0.71 | 0.64 |
+| Thermally distinct domain fits | 4 / 2 / 3 / 1 | 1/4 | 0.77 | 0.75 |
+| Distinct-volume growth test | no stop up to 12 | – | 0.73 | 0.58 |
+| Half-map cross-validation | always the maximum (10) | – | 0.72 | 0.63 |
 
-The within-class variance is measured from cross products of independent half maps, so noise does not lower it. The elbow is the K farthest below the straight line between K = 1 and K = 10. Growth and cross-validation never stop because every dataset has a single free-energy basin; the particles form a continuum and K is a resolution choice. The elbow is the rule that stops, reproduces across seeds and gives the best size agreement.
+**Comparison with heterogeneous refinement** at the chosen K:
 
-| Dataset | K | R | S | heteroref matched (cc) | not recovered |
-|---|---|---|---|---|---|
-| WT + ATP | 3 | 0.66 | 0.84 | P6 0.96, P8 0.97, P7 0.52 | Alt |
-| WT + T2a nanobody | 3 | 0.56 | 0.77 | C06 0.85, C08 0.92, C09 0.86 | C07, C10 |
-| F508del/E1371W + ATP | 3 | 0.64 | 0.76 | C06 0.95, C07 0.93, C08 0.65 | C09 (V-shaped) |
-| E1371Q + ATP | 4 | 0.42 | 0.76 | SC 0.81, AEPD 0.72 | SEPD, V-shaped; two classes match nothing (0.13, 0.35) |
+| Dataset | K | Seed ARI | Matched baseline classes (map correlation) | Not recovered |
+|---|---|---|---|---|
+| WT + ATP | 3 | 0.66 | P6 0.96, P8 0.97, P7 0.52 | Alt |
+| WT + T2a nanobody | 3 | 0.56 | C06 0.85, C08 0.92, C09 0.86 | C07, C10 |
+| F508del/E1371W + ATP | 3 | 0.64 | C06 0.95, C07 0.93, C08 0.65 | C09 (V-shaped) |
+| E1371Q + ATP | 4 | 0.42 | SC 0.81, AEPD 0.72 | SEPD, V-shaped; two classes match nothing |
 
-## Getting final maps
+<details><summary>Class maps next to the baseline maps, per dataset</summary>
+
+![WT + ATP](reference/figures/ica_J4001.png)
+![WT + T2a nanobody](reference/figures/ica_J4624.png)
+![F508del/E1371W + ATP](reference/figures/ica_J2708.png)
+![E1371Q + ATP](reference/figures/ica_J399.png)
+
+Top row: ICA classes. Bottom row: heterogeneous-refinement classes (E1371Q classes C12–C14, under 9k particles each, are not shown).
+</details>
+
+**Limitations.**
+- The particles form a continuum with one free-energy basin per dataset, so K is a resolution choice and the number of classes is not a count of states. Growth and cross-validation rules never stop.
+- Several baseline classes are not recovered (NBD1-less and V-shaped states, WT P7 and Alt).
+- Residual-ICA (ICA instead of the eigenvector in every search round) was tested and gave no gain: the independent components of the residuals are Gaussian (bimodality 0.33), and scores matched the ICA start within noise.
+- Classification uses fixed consensus poses; only the final maps are refined with their own poses.
+
+## Reproducing
 
 ```bash
-source config/env.sh                    # site paths (WORK, SETS_DIR, MAPS), cryoSPARC project / lane / GPU, ChimeraX
-# 0-1  once per dataset (add a row to config/datasets.tsv first)
-python pipeline/0_consensus/prepare.py NAME && pipeline/0_consensus/consensus.sh NAME GPU
+source config/env.sh                    # site paths, cryoSPARC project / GPU, ChimeraX
+python pipeline/0_consensus/prepare.py NAME && pipeline/0_consensus/consensus.sh NAME GPU    # once per dataset (row in config/datasets.tsv)
 pipeline/1_envelope/envelope.sh GPU DS STACK POSES CTF
-# 3-6  one run per variant; seed replicate with MP_SEED=1 (network-free variants reuse the free-stage residual fit)
-pipeline/run_model.sh GPU DS start_free - - MP_START=free
-pipeline/run_model.sh GPU DS start_ica  - - MP_START=ica,MP_REUSE_START=DS/start_free
-pipeline/run_model.sh GPU DS start_ica_s1 - - MP_START=ica,MP_REUSE_START=DS/start_free,MP_SEED=1
-python pipeline/6_classes/kselect.py DS start_ica;  python pipeline/6_classes/repro.py DS start_ica start_ica_s
-# 7    final maps: one consensus NU, then every class of every variant at K = 2-8
-pipeline/7_refine/maps/variants.sh DS _full STACK.mrcs BOX own        # own | recon | both
-pipeline/7_refine/maps/render.sh DS _full
-# 9-10 distinct volumes and the physics check
-pipeline/9_volumes/run.sh DS 12;  pipeline/10_physics/run.sh DS
-# 8    evaluation: scores of every variant, K rules, talk deck
-python pipeline/8_compare/cc_all.py DS;  python pipeline/8_compare/score_variants.py;  python pipeline/6_classes/krules.py DS ...
-python tools/deck/build_deck_present.py DATA OUT.pptx;  python tools/deck/readme_figs.py DATA reference/figures
+pipeline/run_model.sh GPU DS start_free - - MP_START=free                                    # shared residual fit
+pipeline/run_model.sh GPU DS start_ica  - - MP_START=ica,MP_REUSE_START=DS/start_free        # ICA variant (add MP_SEED=1 for a replicate)
+pipeline/7_refine/maps/variants.sh DS _full STACK.mrcs BOX own                               # final class maps
+python pipeline/8_compare/cc_all.py DS; python pipeline/8_compare/score_variants.py; python pipeline/6_classes/krules.py DS
 ```
 
-**Refinement route (`7_refine/maps`).**
-1. All particles on the largest readable stack get **one consensus NU refinement**, with defocus and global CTF refined (`refine.sh`, `chain.py`).
-2. Each class is imported as a STAR and intersected with the consensus particles, so it inherits the consensus poses.
-3. Each class is then refined in one of two ways:
-   - **`own`** (default for final maps): NU refinement started from the consensus NU map. Each class re-optimizes its own poses locally, with the CTF fixed and the parameters copied from `CS_NU_TEMPLATE`.
-   - **`recon`**: homogeneous reconstruction at the consensus poses, with no pose search. All maps share one alignment, which is useful for comparing maps.
-
-`collect.py` writes `$MAPS/<DS><TAG>/cs/collect.json` with every map and half-map path, the GSFSC resolution, particle counts and NBD1 / TMD density. `9_volumes/run.sh` refines the merged classes of each definition by the same route (`<m>_def<d>final`).
-
-Heterogeneous-refinement classes for comparison go through the same route (`stars.py DS hetero`, then `refine.sh … "hetero LABELS"`). They are used only by `8_compare` and the decks.
-
-## Layout and setup
+Data stay on disk under `$RES` / `$WORK`. Python runs in the `cryodrgn` conda env (plus scikit-learn, umap-learn, diptest); cryoSPARC steps use `cryosparcm cli` and rendering uses headless ChimeraX. Every random step is seeded and every stage skips existing output.
 
 ```
-config/      env.sh (site paths, cryoSPARC settings), datasets.tsv (stack, poses, CTF, envelope, mask, voxel size, max rounds), heteroref.json
-lib/         fastbp.py (GPU back-projection, half maps, simulation), maps.py, mapdiff.py, cryo_utils.py
-pipeline/    stages 0-10 (above)
-diagnostics/ evaluation-only checks (envelope / micelle, domain density, start agreement)
-tools/deck/  slide decks: talk deck (build_deck_present.py, present_plots.py, 2D averages cls2d.py / avg2d.py, PDB-fit renders pdbfit_render.py),
-             variants vs heteroref (build_deck_variants.py), consensus-pose maps, distinct volumes (build_deck_kgrow.py), README figures (readme_figs.py)
-reference/   PDB models, envelopes, cryoSPARC job records, K-scan outputs (reference/README.md)
-legacy/      earlier approaches (cryoDRGN latent trees, window methods, ab initio -> NU refinement chains); not used
+config/      site paths, dataset table, baseline class names
+lib/         GPU back-projection, map utilities
+pipeline/    stages 0-10
+tools/deck/  talk deck and README figures
+reference/   PDB models, envelopes, cryoSPARC job records, figures
+diagnostics/ evaluation-only checks;  legacy/ earlier approaches (unused)
 ```
 
-- **Data:** large data stays on disk under `$RES` / `$WORK`; label sets go in `$SETS_DIR` and refined maps in `$MAPS`.
-- **Environment:** Python runs in the `cryodrgn` conda env, which also needs scikit-learn, umap-learn and diptest.
-- **External tools:** cryoSPARC steps run through `cryosparcm cli` (`cs` in `env.sh`); `cx_*` and `fit_pdb.py` run in headless ChimeraX.
-- **Datasets:** `J4001_gP25_WT`, `J4624_eP37_WT_T2a`, `J2708_eP30_F508del_E1371W`, `J399_hP7_E1371Q_ATP` and `J207_hP12_IDOR4`.
+## Citation and acknowledgments
+
+No preprint yet. If you use this code, please cite the repository:
+
+```bibtex
+@misc{rpc_cftr,
+  title  = {Label-free conformational classes of CFTR from cryo-EM (residual-PCA clustering)},
+  author = {{minouemmad}},
+  year   = {2026},
+  url    = {https://github.com/minouemmad/cryoem-classification}
+}
+```
+
+The method builds on cryoSPARC (Punjani et al. 2017; non-uniform refinement, 2020), 3D variability analysis (Punjani & Fleet 2021), cryoDRGN (Zhong et al. 2021), probabilistic PCA (Tipping & Bishop 1999) and FastICA (Hyvärinen 1999). The fitted models are PDB 5UAK and 6MSM (Liu et al. 2017; Zhang et al. 2018). Full list below.
 
 ## References
 
@@ -221,14 +186,3 @@ Methods and software this repository uses or adapts:
 - Paszke A, et al. PyTorch: an imperative style, high-performance deep learning library. *NeurIPS* (2019).
 - Pedregosa F, et al. Scikit-learn: machine learning in Python. *J Mach Learn Res* 12, 2825–2830 (2011).
 - Virtanen P, et al. SciPy 1.0: fundamental algorithms for scientific computing in Python. *Nat Methods* 17, 261–272 (2020).
-
-## Label-free ICA maps at the chosen K
-
-Top row: ICA classes (own-pose NU), ordered by their closest heteroref map. Bottom row: heterorefinement classes refined by the same route, for comparison only. Under each map: particles (share) and masked GSFSC resolution. Made by `tools/deck/readme_figs.py`.
-
-![WT + ATP](reference/figures/ica_J4001.png)
-![WT + T2a nanobody](reference/figures/ica_J4624.png)
-![F508del/E1371W + ATP](reference/figures/ica_J2708.png)
-![E1371Q + ATP](reference/figures/ica_J399.png)
-
-E1371Q heteroref classes C12–C14 (< 9k particles each) are not shown.

@@ -7,6 +7,8 @@
     null: z permuted between cells of similar S (200 permutations); p = P(lambda_null >= lambda);
  4. the map effect of w is split into the part along the tangents of S (it sharpens them: S += x beta) and the rest; if the rest
     is also outside its null (p_off <= 0.05) x = w.z becomes a NEW coordinate with weight sqrt(lambda / T_main).  No orthogonality imposed.
+ MP_SEARCH=ica (residual ICA): w is instead the most bimodal independent component (FastICA, Sarle's coefficient) inside the span of
+    the eigenvectors above the null 95th percentile; its p-value uses the same top-eigenvalue null, so the test is conservative.
  Stop when p > 0.05 or after MAXR rounds.  Seed-reproducibility of each round's mode map decides how many rounds to keep (6_classes/repro.py).
 Usage: MP_OUT=<run dir> MP_ENV64 MP_STACK MP_POSES MP_CTF [MP_K MP_HI MP_LO MP_NC_IT MP_LP MP_GRID]  search.py [MAXR=10]
 -> MP_OUT/iter2/: S_final.npy, wt_current.npy, iter.json, mode_r*.npy (map effect of each round), x_r*.npy"""
@@ -40,6 +42,17 @@ def cond_cells(S, wt, depth=6):
     for k, i in enumerate(cells): c[i] = k
     return c
 
+
+
+def ica_dir(z, CA, CB, G, thr):
+    """residual ICA: inside the subspace of directions whose reproducible map effect beats the null, the most bimodal independent component"""
+    from sklearn.decomposition import FastICA
+    from scipy.stats import skew, kurtosis
+    M = CA @ CB.T; M = (M + M.T) / 2; L, V = eigh(M, G); sub = V[:, L > thr]
+    if sub.shape[1] < 2: return V[:, -1], float(L[-1]), sub.shape[1], None
+    ica = FastICA(sub.shape[1], whiten="unit-variance", random_state=int(os.environ.get("MP_SEED", "0")), max_iter=2000).fit(z @ sub)
+    Y = ica.transform(z @ sub); bc = (skew(Y, axis=0) ** 2 + 1) / kurtosis(Y, axis=0, fisher=False); j = int(np.argmax(bc))
+    w = sub @ ica.components_[j]; return w, float(w @ M @ w / (w @ G @ w)), sub.shape[1], float(bc[j])
 
 wt = np.ones(1); Tmain = None; log = []
 for rnd in range(1, MAXR + 1):
@@ -79,10 +92,14 @@ for rnd in range(1, MAXR + 1):
     tot, off, beta, mode = split(w, CA, CB, G); nl, no = [], []
     for _ in range(200):
         f = perm(); l_, w_, CA_, CB_, G_ = solve(f); nl.append(l_); no.append(split(w_, CA_, CB_, G_)[1])
+    rica = None
+    if os.environ.get("MP_SEARCH") == "ica":
+        w, lam, nsub, bc = ica_dir(z, CA, CB, G, np.percentile(nl, 95)); tot, off, beta, mode = split(w, CA, CB, G); rica = dict(search="ica", n_sub=nsub, bimodality=bc)
     p = float((np.array(nl) >= lam).mean()); p_off = float((np.array(no) >= off).mean()); xr = z @ w; xr = xr - xr.mean(); x = xr / xr.std()
     rec = dict(round=rnd, n_coords=S.shape[1], pct_of_main=float(100 * lam / Tmain), weights=[float(v) for v in wt], fold_cosines=cos, total_conditional_reproducible=Ttot,
                lam=float(lam), lam_share=float(lam / Ttot) if Ttot > 0 else None, null95=float(np.percentile(nl, 95)), p=p, off_tangent=off, off_null95=float(np.percentile(no, 95)),
                p_off=p_off, off_share_of_lam=float(off / lam) if lam > 0 else None, beta=[float(b) for b in beta], corr_with_coords=[float(np.corrcoef(x, S[:, j])[0, 1]) for j in range(S.shape[1])])
+    if rica: rec.update(rica)
     np.save(O / f"mode_r{rnd}.npy", mode.astype(np.float32)); np.save(O / f"x_r{rnd}.npy", x.astype(np.float32))
     if p > 0.05:
         rec["action"] = "stop: no reproducible conditional variation"; log.append(rec); print("IT", json.dumps(rec), flush=True); break
