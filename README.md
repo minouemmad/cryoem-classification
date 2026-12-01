@@ -1,4 +1,4 @@
-# Label-free conformational classes of CFTR from cryo-EM
+# Conformational classes of CFTR from cryo-EM
 
 **TL;DR.** The CFTR chloride channel flexes between conformations, and standard cryo-EM classification needs reference structures chosen by the user. **RPC** (residual-PCA clustering) needs none: it fits a probabilistic PCA to the image residuals at fixed poses, starts the clustering axis with ICA, and cuts classes on back-projected half maps, choosing the number of classes by a half-map variance elbow. On four CFTR datasets (230–300k particles each) it recovers 9 of 13 classes at map correlation ≥ 0.7 with cryoSPARC heterogeneous-refinement classes (used only for evaluation), at 2.8–4.1 Å, and it is reproducible across independent seeds (label ARI 0.42–0.66).
 
@@ -6,7 +6,7 @@
 
 ![ICA maps](reference/figures/ica_maps.png)
 
-*Label-free ICA classes at the chosen K, each refined independently. Under each map: share of particles and resolution.*
+*ICA classes at the chosen K, each refined independently. Under each map: share of particles and resolution.*
 
 ## Background
 
@@ -125,7 +125,7 @@ No preprint yet. If you use this code, please cite the repository:
 
 ```bibtex
 @misc{rpc_cftr,
-  title  = {Label-free conformational classes of CFTR from cryo-EM (residual-PCA clustering)},
+  title  = {Conformational classes of CFTR from cryo-EM (residual-PCA clustering)},
   author = {{minouemmad}},
   year   = {2026},
   url    = {https://github.com/minouemmad/cryoem-classification}
