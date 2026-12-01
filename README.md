@@ -18,9 +18,9 @@ The core is **RPC (residual-PCA clustering)**: a probabilistic PCA fitted direct
 | 3 | `pipeline/3_scores` | starting axis (`start.py`, one per variant) |
 | 4 | `pipeline/4_residual` | residual model (`residual_ppca.py`), sharpening of the start (`sharpen.py`), optional per-domain / per-subset fits |
 | 5 | `pipeline/5_search` | fully conditioned search for further coordinates |
-| 6 | `pipeline/6_classes` | classes on the cell maps for K = 1..10, K scan, seed reproducibility, variant gate, optional soft windows |
+| 6 | `pipeline/6_classes` | classes on the cell maps for K = 1..10, K scan, K rules across variants and seeds (`krules.py`), seed reproducibility, variant gate, optional soft windows |
 | 7 | `pipeline/7_refine` | label sets → STARs (`stars.py`) → final class maps (`maps/`) |
-| 8 | `pipeline/8_compare` | evaluation only: map-vs-map correlations, domain occupancy, selection-bias checks (`bias/`) |
+| 8 | `pipeline/8_compare` | evaluation only: map-vs-map correlations (`cc_all.py`), variant scores against heteroref and seeds (`score_variants.py`), domain occupancy, selection-bias checks (`bias/`) |
 | 9 | `pipeline/9_volumes` | how many structurally distinct volumes a variant finds: grow K, keep new structure, merge duplicates |
 | 10 | `pipeline/10_physics` | physical plausibility of the state count: free-energy basins and domain poses against thermal motion |
 
@@ -77,6 +77,47 @@ All variants share stages 4–7 unchanged. Options available to any variant:
   Both should be run alongside any comparison of class maps.
 - **Fixed seeds** in every random step. Every stage skips work whose output exists, so a rerun reproduces and extends the same files.
 
+## Variant choice and K (2026-12-01)
+
+Datasets: WT + ATP (`J4001`), WT + T2a nanobody (`J4624`), F508del/E1371W + ATP (`J2708`), E1371Q + ATP (`J399`). Every class map is an own-pose NU refinement; heteroref classes are refined by the same route and used only here.
+
+**Scores** (`8_compare/score_variants.py`; cc = correlation of (map − consensus) difference maps at 8 Å inside the envelope):
+- **Volume** $V=\tfrac12(V_{cov}+V_{prec})$, with $V_{cov}=\sum_h f_h\max_c cc(c,h)$ (every heteroref state found) and $V_{prec}=\sum_c q_c\max_h cc(c,h)$ (every class heteroref-like).
+- **Size** $S=\sum_h\min(p_h,f_h)$: each class is assigned to its most similar heteroref map and $p_h$ sums the sizes assigned to $h$. Sizes are compared on the heteroref partition, so K = 2 and K = 8 are compared fairly.
+- **Reproducibility** $R$: ARI of particle labels between `start_<m>` and the independent seed `start_<m>_s1`.
+
+| Start | V (K 2–8) | S (K 2–8) | R (K 2–8) | V · S · R at chosen K |
+|---|---|---|---|---|
+| **ICA** | 0.74 | 0.73 | **0.44** | **0.76 · 0.78 · 0.57** |
+| PCA (RPC) | 0.74 | 0.73 | 0.43 | 0.75 · 0.73 · 0.57 |
+| codebook | 0.74 | 0.75 | 0.38 | 0.76 · 0.76 · 0.49 |
+| mixture | 0.75 | 0.73 | 0.35 | 0.77 · 0.77 · 0.46 |
+| diffusion map | 0.74 | 0.73 | 0.35 | 0.77 · 0.79 · 0.44 |
+| UMAP | 0.73 | 0.77 | 0.32 | 0.76 · 0.79 · 0.40 |
+| MLP | 0.74 | 0.70 | 0.27 | 0.76 · 0.77 · 0.31 |
+
+Volume similarity ties across variants (spread 0.02 against a seed-to-seed noise of ±0.03), so reproducibility decides. **ICA** is the most reproducible and has the best combined score at the chosen K, so it is the default start.
+
+**K** (`6_classes/krules.py`, no heteroref input). Rules were judged by agreement between seeds and by the maps they give:
+
+| Rule | K (WT / T2a / F508del / E1371Q) | same K on seed 1 |
+|---|---|---|
+| **elbow of the half-map within-class variance** | **3 / 3 / 3 / 4** | **4/4** (26 of 28 variant × dataset runs) |
+| weakest class's own component halves | 3 / 3 / 3 / 5 | 2/4 |
+| classes reproduced across seeds | 5 / 5 / 5 / 5 | – |
+| thermally distinct domain fits (`domfit.py`) | 4 / 2 / 3 / 1 | – |
+| distinct-volume growth (`9_volumes`) | no stop up to 12 | – |
+| half-map cross-validation | 10 / 10 / 10 / 10 | – |
+
+The within-class variance is measured from cross products of independent half maps, so noise does not lower it. The elbow is the K farthest below the straight line between K = 1 and K = 10. Growth and cross-validation never stop because every dataset has a single free-energy basin; the particles form a continuum and K is a resolution choice. The elbow is the rule that stops, reproduces across seeds and gives the best size agreement.
+
+| Dataset | K | R | S | heteroref matched (cc) | not recovered |
+|---|---|---|---|---|---|
+| WT + ATP | 3 | 0.66 | 0.84 | P6 0.96, P8 0.97, P7 0.52 | Alt |
+| WT + T2a nanobody | 3 | 0.56 | 0.77 | C06 0.85, C08 0.92, C09 0.86 | C07, C10 |
+| F508del/E1371W + ATP | 3 | 0.64 | 0.76 | C06 0.95, C07 0.93, C08 0.65 | C09 (V-shaped) |
+| E1371Q + ATP | 4 | 0.42 | 0.76 | SC 0.81, AEPD 0.72 | SEPD, V-shaped; two classes match nothing (0.13, 0.35) |
+
 ## Getting final maps
 
 ```bash
@@ -94,7 +135,9 @@ pipeline/7_refine/maps/variants.sh DS _full STACK.mrcs BOX own        # own | re
 pipeline/7_refine/maps/render.sh DS _full
 # 9-10 distinct volumes and the physics check
 pipeline/9_volumes/run.sh DS 12;  pipeline/10_physics/run.sh DS
-python tools/deck/build_deck_kgrow.py OUT.pptx DS
+# 8    evaluation: scores of every variant, K rules, talk deck
+python pipeline/8_compare/cc_all.py DS;  python pipeline/8_compare/score_variants.py;  python pipeline/6_classes/krules.py DS ...
+python tools/deck/build_deck_present.py DATA OUT.pptx;  python tools/deck/readme_figs.py DATA reference/figures
 ```
 
 **Refinement route (`7_refine/maps`).**
@@ -115,7 +158,8 @@ config/      env.sh (site paths, cryoSPARC settings), datasets.tsv (stack, poses
 lib/         fastbp.py (GPU back-projection, half maps, simulation), maps.py, mapdiff.py, cryo_utils.py
 pipeline/    stages 0-10 (above)
 diagnostics/ evaluation-only checks (envelope / micelle, domain density, start agreement)
-tools/deck/  slide decks: variants vs heteroref (build_deck_variants.py), consensus-pose maps, distinct volumes (build_deck_kgrow.py)
+tools/deck/  slide decks: talk deck (build_deck_present.py, present_plots.py, 2D averages cls2d.py / avg2d.py, PDB-fit renders pdbfit_render.py),
+             variants vs heteroref (build_deck_variants.py), consensus-pose maps, distinct volumes (build_deck_kgrow.py), README figures (readme_figs.py)
 reference/   PDB models, envelopes, cryoSPARC job records, K-scan outputs (reference/README.md)
 legacy/      earlier approaches (cryoDRGN latent trees, window methods, ab initio -> NU refinement chains); not used
 ```
@@ -177,3 +221,14 @@ Methods and software this repository uses or adapts:
 - Paszke A, et al. PyTorch: an imperative style, high-performance deep learning library. *NeurIPS* (2019).
 - Pedregosa F, et al. Scikit-learn: machine learning in Python. *J Mach Learn Res* 12, 2825–2830 (2011).
 - Virtanen P, et al. SciPy 1.0: fundamental algorithms for scientific computing in Python. *Nat Methods* 17, 261–272 (2020).
+
+## Label-free ICA maps at the chosen K
+
+Top row: ICA classes (own-pose NU), ordered by their closest heteroref map. Bottom row: heterorefinement classes refined by the same route, for comparison only. Under each map: particles (share) and masked GSFSC resolution. Made by `tools/deck/readme_figs.py`.
+
+![WT + ATP](reference/figures/ica_J4001.png)
+![WT + T2a nanobody](reference/figures/ica_J4624.png)
+![F508del/E1371W + ATP](reference/figures/ica_J2708.png)
+![E1371Q + ATP](reference/figures/ica_J399.png)
+
+E1371Q heteroref classes C12–C14 (< 9k particles each) are not shown.
