@@ -1,4 +1,4 @@
-"""README figures: label-free ICA class maps at the chosen K (top) above the heteroref maps (bottom, comparison only), one PNG per dataset.
+"""README figures: residual-PCA clustering class maps at the chosen K (top) above the heteroref maps (bottom, comparison only), one PNG per dataset.
 Usage: readme_figs.py DATA OUTDIR   (DATA as for build_deck_present.py)"""
 import glob, json, os, sys, numpy as np, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
@@ -27,18 +27,8 @@ for ds, (name, K) in SETS.items():
     for g in range(nh):
         ax[1, g].imshow(load(f"{R}hetero_g{g}.png"))
         ax[1, g].set_title(f"{HN[ds][g]}\n{h['n'][g]:,} ({100 * h['n'][g] / sum(h['n']):.0f}%) · {h['res'][g]:.2f} Å", fontsize=9)
-    fig.text(0.005, 0.73, "label-free\n(ICA)", fontsize=11, weight="bold", color="#1E9E84", va="center")
+    fig.text(0.005, 0.73, "residual-\nPCA\nclustering", fontsize=11, weight="bold", color="#1E9E84", va="center")
     fig.text(0.005, 0.27, "hetero-\nrefinement", fontsize=11, weight="bold", color="#3B4F73", va="center")
     fig.suptitle(f"{name}: K = {K} · seed ARI {r['R']:.2f} · size agreement {r['S']:.2f} · heteroref coverage {r['V_cov']:.2f}", fontsize=12, weight="bold")
     plt.tight_layout(rect=(0.07, 0, 1, 0.95)); fig.savefig(f"{O}ica_{ds}.png", dpi=110, facecolor="white"); plt.close(fig); print(ds)
 
-# summary figure: ICA classes of all four datasets, one row each
-fig, ax = plt.subplots(4, 4, figsize=(8.4, 11.2))
-for a in ax.ravel(): a.axis("off")
-for row, (ds, (name, K)) in enumerate(SETS.items()):
-    r = V[ds]["rows"][f"ica_K{K}"]; C = np.array(r["C"]); order = sorted(range(K), key=lambda i: (r["match"][i], -C[i].max()))
-    for j, i in enumerate(order):
-        ax[row, j].imshow(load(f"{H}renders/full_{ds}/renders/solid_{ds}_full_nu_ica_K{K}_g{i}.png"))
-        ax[row, j].set_title(f"{100 * r['n'][i] / sum(r['n']):.0f}% · {r['res'][i]:.2f} Å", fontsize=10)
-    ax[row, 0].text(-0.02, 1.2, f"{name}  (K = {K})", transform=ax[row, 0].transAxes, fontsize=12, weight="bold", va="bottom")
-plt.tight_layout(h_pad=1.5); fig.savefig(f"{O}ica_maps.png", dpi=110, facecolor="white")

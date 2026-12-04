@@ -2,11 +2,17 @@
 
 **TL;DR.** The CFTR chloride channel flexes between conformations, and standard cryo-EM classification needs reference structures chosen by the user. **RPC** (residual-PCA clustering) needs none: it fits a probabilistic PCA to the image residuals at fixed poses, starts the clustering axis with ICA, and cuts classes on back-projected half maps, choosing the number of classes by a half-map variance elbow. On four CFTR datasets (230–300k particles each) it recovers 9 of 13 classes at map correlation ≥ 0.7 with cryoSPARC heterogeneous-refinement classes (used only for evaluation), at 2.8–4.1 Å, and it is reproducible across independent seeds (label ARI 0.42–0.66).
 
-## ICA maps
+## Test on known states: ribosome assembly
 
-![ICA maps](reference/figures/ica_maps.png)
+![Ribosembly: 16 true states and RPC classes](reference/figures/ribosembly_k16.png)
 
-*ICA classes at the chosen K, each refined independently. Under each map: share of particles and resolution.*
+*[CryoBench](https://cryobench.cs.princeton.edu/) Ribosembly: 335,240 simulated particles from 16 assembly states. Under each RPC map: share of its particles from that state, and map correlation with the true volume (8 Å). Each map is contoured to the same enclosed volume as the true map above it.*
+
+With 16 classes, RPC assigns 96% of particles correctly (adjusted Rand index 0.96; 94% and 0.94 on a second seed). **The number 16 was given:** the class step was extended past its usual limit of 10, and the elbow rule itself picks 3. The images are simulated, use their exact orientations, and the states differ by whole missing parts, so this is an easier case than CFTR.
+
+```bash
+tools/ribosembly/run.sh GPU path/to/Ribosembly    # prepare, envelope, two seeds, scores, the figure above
+```
 
 ## Background
 
@@ -60,16 +66,7 @@ $P_i$ is the projection at the fixed pose, $c_i$ the CTF, $a_i$ a per-particle s
 
 Volume similarity ties (spread 0.02, seed-to-seed noise ±0.02), so reproducibility decides: **ICA is the default**.
 
-**How many classes?** Rules that use no baseline information were compared on whether a second seed gives the same K, and on how well the resulting classes match the baseline (size counted in both directions, so over-splitting is penalised).
-
-| Rule | K (WT / T2a / F508del / E1371Q) | Same K on seed 2 | Volume | Size |
-|---|---|---|---|---|
-| **Elbow of half-map variance** | **3 / 3 / 3 / 4** | **4/4** | 0.76 | **0.83** |
-| Weakest class halves | 3 / 3 / 3 / 5 | 2/4 | 0.76 | 0.80 |
-| Seed-reproducible classes | 5 / 5 / 5 / 5 | – | 0.71 | 0.64 |
-| Thermally distinct domain fits | 4 / 2 / 3 / 1 | 1/4 | 0.77 | 0.75 |
-| Distinct-volume growth test | no stop up to 12 | – | 0.73 | 0.58 |
-| Half-map cross-validation | always the maximum (10) | – | 0.72 | 0.63 |
+**How many classes?** K is the elbow of the within-class half-map variance, which uses no baseline information. It gives K = 3 / 3 / 3 / 4 (WT / T2a / F508del / E1371Q), the same on a second seed for all four datasets.
 
 **Comparison with heterogeneous refinement** at the chosen K:
 
@@ -87,11 +84,11 @@ Volume similarity ties (spread 0.02, seed-to-seed noise ±0.02), so reproducibil
 ![F508del/E1371W + ATP](reference/figures/ica_J2708.png)
 ![E1371Q + ATP](reference/figures/ica_J399.png)
 
-Top row: ICA classes. Bottom row: heterogeneous-refinement classes (E1371Q classes C12–C14, under 9k particles each, are not shown).
+Top row: residual-PCA clustering classes. Bottom row: heterogeneous-refinement classes (E1371Q classes C12–C14, under 9k particles each, are not shown).
 </details>
 
 **Limitations.**
-- The particles form a continuum with one free-energy basin per dataset, so K is a resolution choice and the number of classes is not a count of states. Growth and cross-validation rules never stop.
+- The particles form a continuum with one free-energy basin per dataset, so K is a resolution choice and the number of classes is not a count of states.
 - Several baseline classes are not recovered (NBD1-less and V-shaped states, WT P7 and Alt).
 - Residual-ICA (ICA instead of the eigenvector in every search round) was tested and gave no gain: the independent components of the residuals are Gaussian (bimodality 0.33), and scores matched the ICA start within noise.
 - Classification uses fixed consensus poses; only the final maps are refined with their own poses.
@@ -148,6 +145,7 @@ Methods and software this repository uses or adapts:
 - Burnley T, Palmer CM, Winn M. Recent developments in the CCP-EM software suite. *Acta Cryst D* 73, 469–477 (2017). — mrcfile.
 
 **Validation conventions**
+- Jeon M, Raghu R, Astore M, et al. CryoBench: diverse and challenging datasets for the heterogeneity problem in cryo-EM. *NeurIPS Datasets and Benchmarks* (2024).
 - Rosenthal PB, Henderson R. Optimal determination of particle orientation, absolute hand, and contrast loss in single-particle electron cryomicroscopy. *J Mol Biol* 333, 721–745 (2003). — FSC 0.143.
 - Scheres SHW, Chen S. Prevention of overfitting in cryo-EM structure determination. *Nat Methods* 9, 853–854 (2012). — independent half maps.
 
