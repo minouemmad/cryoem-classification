@@ -1,6 +1,5 @@
-"""Score the Ribosembly runs against the true states.  Reports the elbow K, and the 16-class grouping of the same cell maps (K = 16 is GIVEN
-here: the pipeline's class step stops at 10).   Usage: score.py WORK   -> WORK/pipe/Ribosembly/<run>/mc/labels_k16.npy"""
-import json, sys
+"""Score the Ribosembly runs against the true states: 16-class grouping of the pipeline's cell maps (K = 16 is specified by the user).   Usage: score.py WORK   -> WORK/pipe/Ribosembly/<run>/mc/labels_k16.npy"""
+import sys
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 from sklearn.metrics import adjusted_rand_score
@@ -26,10 +25,10 @@ def kmaps(X, n, K, restarts=12):
 
 
 work = sys.argv[1]; gt = np.load(work + "/data/Ribosembly/gt_labels.npy")
-for run in ("start_ica", "start_ica_s1"):
+for run in ("start_free", "start_free_s1"):
     mc = f"{work}/pipe/Ribosembly/{run}/mc/"; z = np.load(mc + "MP_model_cells.npz"); cell = z["cell"]
     A, B = z["A"].astype(float), z["B"].astype(float); n = np.bincount(cell, minlength=len(A)).astype(float); X = (A + B) / 2 / ((A + B) / 2).mean()
     lab = kmaps(X, n, 16)[cell]; np.save(mc + "labels_k16.npy", lab)
     N = np.zeros((16, 16)); np.add.at(N, (lab, gt), 1); i, j = linear_sum_assignment(-N)
-    print(f"{run}: elbow K = {json.load(open(mc + 'MP.json'))['model']['elbow']} | 16 classes: ARI {adjusted_rand_score(gt, lab):.3f}, "
+    print(f"{run}: 16 classes: ARI {adjusted_rand_score(gt, lab):.3f}, "
           f"correctly assigned {N[i, j].sum() / len(gt):.3f}")

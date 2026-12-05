@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE.parents[1] /
 from fastbp import FastBP, lowpass
 
 work, src, png = sys.argv[1:4]; D = work + "/data/Ribosembly/"; O = work + "/figure/"; os.makedirs(O, exist_ok=True)
-gt = np.load(D + "gt_labels.npy"); lab = np.load(work + "/pipe/Ribosembly/start_ica/mc/labels_k16.npy")
+gt = np.load(D + "gt_labels.npy"); lab = np.load(work + "/pipe/Ribosembly/start_free/mc/labels_k16.npy")
 env = np.load(work + "/env/Ribosembly/env64.npy").astype(np.float32)
 soft = ndimage.gaussian_filter(np.repeat(np.repeat(np.repeat(env, 2, 0), 2, 1), 2, 2), 1.5)
 prep = lambda v: lowpass(np.asarray(v, np.float32), 3.0, 8.0) * soft

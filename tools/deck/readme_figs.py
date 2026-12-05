@@ -1,34 +1,49 @@
-"""README figures: residual-PCA clustering class maps at the chosen K (top) above the heteroref maps (bottom, comparison only), one PNG per dataset.
-Usage: readme_figs.py DATA OUTDIR   (DATA as for build_deck_present.py)"""
-import glob, json, os, sys, numpy as np, matplotlib
-matplotlib.use("Agg"); import matplotlib.pyplot as plt
-from matplotlib import font_manager as fm
+"""README figures, one per dataset: the 8 RPC classes (PCA start, K = 8) in one row, left to right along the model's main coordinate, and each
+baseline (heterogeneous refinement) map above the RPC class it is most similar to.  Pairs are taken by difference-map correlation, highest
+first, one baseline map per RPC class.
+Pictures and captions are those of the K = 8 PCA-start slides.   Usage: readme_figs.py DECK.pptx DATA OUTDIR
+DATA = $WORK/purify, holding <DS>_full/cs/{cc_all.json (8_compare/cc_all.py), trajectory.json (8_compare/trajectory.py)}"""
+import io, json, sys
+import matplotlib; matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
 from PIL import Image
-for f in glob.glob("/usr/share/fonts/liberation/LiberationSans*.ttf"): fm.fontManager.addfont(f)
-plt.rcParams.update({"font.family": ["Arial", "Liberation Sans"], "font.size": 10})
-H, O = sys.argv[1].rstrip("/") + "/", sys.argv[2].rstrip("/") + "/"; V = json.load(open(H + "variant_scores.json"))
-SETS = {"J4001": ("WT + ATP", 3), "J4624": ("WT + T2a nanobody", 3), "J2708": ("F508del/E1371W + ATP", 3), "J399": ("E1371Q + ATP", 4)}
-HN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../config/heteroref_names.json")))
+from pptx import Presentation
+
+deck, data, out = Presentation(sys.argv[1]), sys.argv[2], sys.argv[3]
+SETS = {"J4001": ("WT + ATP", ["P6", "P7", "P8", "Alt0", "Alt1"]), "J4624": ("WT + T2a nanobody", ["C06", "C07", "C08", "C09", "C10"]),
+        "J2708": ("F508del/E1371W + ATP", ["C06", "C07", "C08", "C09"]), "J399": ("E1371Q + ATP", ["C06", "C07", "C08", "C09", "C10", "C11"])}
 
 
-def load(p):
-    a = np.array(Image.open(p).convert("RGBA")); fg = (a[..., 3] > 10) & (a[..., :3].min(-1) < 245); ys, xs = np.where(fg)
-    a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; a[a[..., 3] < 10] = 255; return a[..., :3]
+def slide_maps(title):
+    """{name: (picture, particles, resolution)} from the captions "name / particles / x Å" and the picture above each"""
+    s = next(s for s in deck.slides if any(h.has_text_frame and h.text_frame.text.startswith(title) for h in s.shapes))
+    pics = [h for h in s.shapes if h.shape_type == 13]; maps = {}
+    for h in s.shapes:
+        t = h.text_frame.text.split("\n") if h.has_text_frame else []
+        if len(t) == 3 and t[2].endswith("Å"):
+            p = min((p for p in pics if abs(p.left - h.left) < 100000 and p.top < h.top), key=lambda p: h.top - p.top)
+            im = np.array(Image.open(io.BytesIO(p.image.blob)).convert("RGB")); y, x = np.nonzero(im.min(-1) < 245)
+            maps[t[0]] = (im[y.min():y.max() + 1, x.min():x.max() + 1], t[1], t[2])
+    return maps
 
 
-for ds, (name, K) in SETS.items():
-    r, h = V[ds]["rows"][f"ica_K{K}"], V[ds]["hetero"]; C = np.array(r["C"]); nh = len(h["names"])
-    order = sorted(range(K), key=lambda i: (r["match"][i], -C[i].max())); ncol = max(K, nh); R = f"{H}renders/full_{ds}/renders/solid_{ds}_full_nu_"
-    fig, ax = plt.subplots(2, ncol, figsize=(1.9 * ncol, 5.6))
+for ds, (title, names) in SETS.items():
+    maps = slide_maps(f"{title} — K = 8: RPC, PCA start")
+    cc, tr = json.load(open(f"{data}/{ds}_full/cs/cc_all.json")), json.load(open(f"{data}/{ds}_full/cs/trajectory.json"))
+    key = {n: f"nu_alt_g{n[-1]}" if n.startswith("Alt") else f"nu_hetero_g{i}" for i, n in enumerate(names)}
+    order = [int(k) for k in np.argsort(tr["rpc"])]
+    sim = {(k, n): cc[f"nu_free_K8_g{k}"][key[n]] for k in range(8) for n in names}
+    above = {}
+    for k, n in sorted(sim, key=sim.get, reverse=True):
+        if k not in above and n not in above.values(): above[k] = n
+    print(title, "left to right:", [(above.get(k, "-"), round(sim[k, above[k]], 2) if k in above else "") for k in order])
+
+    fig, ax = plt.subplots(2, 8, figsize=(16, 6.2))
     for a in ax.ravel(): a.axis("off")
-    for j, i in enumerate(order):
-        m = r["match"][i]; ax[0, j].imshow(load(f"{R}ica_K{K}_g{i}.png"))
-        ax[0, j].set_title(f"Class {j + 1}\n{r['n'][i]:,} ({100 * r['n'][i] / sum(r['n']):.0f}%) · {r['res'][i]:.2f} Å\nclosest {HN[ds][m].split()[0]} (cc {C[i, m]:.2f})", fontsize=9)
-    for g in range(nh):
-        ax[1, g].imshow(load(f"{R}hetero_g{g}.png"))
-        ax[1, g].set_title(f"{HN[ds][g]}\n{h['n'][g]:,} ({100 * h['n'][g] / sum(h['n']):.0f}%) · {h['res'][g]:.2f} Å", fontsize=9)
-    fig.text(0.005, 0.73, "residual-\nPCA\nclustering", fontsize=11, weight="bold", color="#1E9E84", va="center")
-    fig.text(0.005, 0.27, "hetero-\nrefinement", fontsize=11, weight="bold", color="#3B4F73", va="center")
-    fig.suptitle(f"{name}: K = {K} · seed ARI {r['R']:.2f} · size agreement {r['S']:.2f} · heteroref coverage {r['V_cov']:.2f}", fontsize=12, weight="bold")
-    plt.tight_layout(rect=(0.07, 0, 1, 0.95)); fig.savefig(f"{O}ica_{ds}.png", dpi=110, facecolor="white"); plt.close(fig); print(ds)
-
+    for j, k in enumerate(order):
+        for r, name, label, colour in ((0, above.get(k), above.get(k), "#3B4F73"), (1, f"g{k}", "RPC", "#1F7A6E")):
+            if name is None: continue
+            im, count, res = maps[name]; ax[r, j].imshow(im); ax[r, j].set_title(f"{label}\n{count} · {res}", fontsize=10, color=colour)
+    plt.tight_layout(h_pad=1.2, w_pad=0.3)
+    fig.savefig(f"{out}/rpc_{ds}.png", dpi=110, facecolor="white"); plt.close(fig)
