@@ -1,9 +1,5 @@
 #!/usr/bin/env python
-"""In-memory homogeneous backprojection of many particle subsets (consensus poses + CTF).
-
-Same maths as `cryodrgn backproject_voxel` (reuses its add_slice / regularize_volume), but the stack is loaded once,
-so each subset costs only the GPU scatter. Half maps use a seeded random 50/50 split.
-"""
+"""In-memory homogeneous backprojection of many particle subsets (consensus poses + CTF)"""
 from __future__ import annotations
 
 import time
@@ -46,8 +42,7 @@ class FastBP:
         return vol, cnt
 
     def _batch(self, ii):
-        """Centred masked Hartley images (B, M), rotations, CTFs (B, M) for sorted indices ii. If self.sim is set (simulate()),
-        the images come from the simulated stack instead of the data."""
+        """Centred masked Hartley images (B, M), rotations, CTFs (B, M) for sorted indices ii. If self.sim is set (simulate()),"""
         B = len(ii)
         rot, trans = self.pose.get_pose(ii)
         rot = rot.to(self.dev)
@@ -62,7 +57,7 @@ class FastBP:
 
     @torch.no_grad()
     def project(self, H, ii, rot):
-        """Central slices (B, M) of the Hartley map H at rotations rot."""
+        """Central slices (B, M) of the Hartley map H at rotations rot"""
         import torch.nn.functional as Fnn
         D, d2 = self.D, self.D // 2
         xyz = self.lat.coords[self.mask] @ rot
@@ -71,9 +66,7 @@ class FastBP:
 
     @torch.no_grad()
     def simulate(self, seed=0, batch=2000):
-        """Homogeneous synthetic stack (null for classification tests): image_i = a_i * CTF_i * slice(consensus, pose_i) + noise,
-        a_i = per-image least-squares scale of the real image to that prediction; noise Gaussian with the per-shell variance
-        of the real residuals (x - a c P). Same poses, CTFs, scales and noise spectrum as the data, no heterogeneity."""
+        """Homogeneous synthetic stack (null for classification tests): image_i = a_i * CTF_i * slice(consensus, pose_i) + noise,"""
         self.sim = None
         N = self.data.N
         H = self.hvol(np.arange(N))
@@ -102,7 +95,7 @@ class FastBP:
               f"{(scale.pow(2).mean()).item():.3g}", flush=True)
 
     def halves(self, idx, seed=0):
-        """Half maps A, B (numpy, real space) from a seeded random split of idx."""
+        """Half maps A, B (numpy, real space) from a seeded random split of idx"""
         idx = np.asarray(idx)
         r = np.random.default_rng(seed).random(len(idx)) < 0.5
         out = []
@@ -112,10 +105,8 @@ class FastBP:
             out.append(np.asarray(regularize_volume(v, c, 1.0)).astype(np.float32))
         return out
 
-    # ---- cross-validated image fit (recon_tree --accept cv) ----
     def hvol(self, idx, reg=1.0):
-        """Regularised map of the particles idx in the Hartley domain (centred (D,D,D) grid, on device): the same
-        estimate as halves() before the inverse transform, kept for projecting central slices."""
+        """Regularised map of the particles idx in the Hartley domain (centred (D,D,D) grid, on device): the same"""
         v, c = self._sums(np.asarray(idx))
         c[c == 0] = 1
         rc = c + reg * c.mean()
@@ -123,7 +114,7 @@ class FastBP:
         return v / rc
 
     def band_mask(self, lo, hi):
-        """Boolean over the masked 2-D lattice pixels: resolution between lo and hi Angstrom."""
+        """Boolean over the masked 2-D lattice pixels: resolution between lo and hi Angstrom"""
         f = self.lat.freqs2d[self.mask].norm(dim=1) / self.apix
         with torch.no_grad():
             res = 1.0 / f.clamp(min=1e-9)
@@ -131,9 +122,7 @@ class FastBP:
 
     @torch.no_grad()
     def fit(self, idx, maps, labels, band, batch=1000):
-        """Normalised projection score of each image against one map: s_i = <x_i, c_i P_i> / ||c_i P_i|| over the band
-        pixels, x_i = centred image (Hartley), c_i = its CTF, P_i = central slice of maps[labels_i] at the image's pose.
-        Higher = the map explains the image better (scale-free in the map). Returns numpy (len(idx),) in idx order."""
+        """Normalised projection score of each image against one map: s_i = <x_i, c_i P_i> / ||c_i P_i|| over the band"""
         import torch.nn.functional as Fnn
         idx = np.asarray(idx); labels = np.asarray(labels)
         order = np.argsort(idx)
@@ -148,7 +137,7 @@ class FastBP:
             lb = labels[sel]
             for m in np.unique(lb):
                 rr = np.flatnonzero(lb == m)
-                xyz = coords @ rot[rr]                                        # (b, M, 3), voxel units, x first
+                xyz = coords @ rot[rr]
                 g = ((xyz.clamp(-d2, d2) + d2) / (D - 1) * 2 - 1).unsqueeze(0).unsqueeze(0)
                 P[rr] = Fnn.grid_sample(maps[m][None, None], g, mode="bilinear", align_corners=True).view(len(rr), -1)
             pred = (c * P)[:, band]
@@ -181,13 +170,12 @@ def lowpass(v, apix, res):
     n = v.shape[0]
     f = np.fft.fftfreq(n, d=apix)
     r = np.sqrt(sum(x ** 2 for x in np.meshgrid(f, f, f, indexing="ij")))
-    filt = np.exp(-0.5 * (r * res / 1.0) ** 2 * 4)  # Gaussian, ~ half amplitude at 1/res
+    filt = np.exp(-0.5 * (r * res / 1.0) ** 2 * 4)
     return np.real(np.fft.ifftn(np.fft.fftn(v) * filt)).astype(np.float32)
 
 
 def fsc_band(curve, n, apix, lo=10.0, hi=3.0):
-    """Mean FSC over shells between lo and hi Angstrom: a smooth alternative to the 0.143 crossing,
-    which jumps when the curve plateaus near the threshold."""
+    """Mean FSC over shells between lo and hi Angstrom: a smooth alternative to the 0.143 crossing,"""
     s = np.arange(len(curve))
     with np.errstate(divide="ignore"):
         res = n * apix / s

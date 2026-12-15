@@ -1,19 +1,11 @@
-"""Scale-matched difference maps between cryo-EM maps on the same grid.
-
-B is fitted to A by least squares (A ~ a*B + c) inside a shared envelope after both are low-passed to the same
-resolution, so the difference shows redistributed density rather than scale / B-factor differences.
-  diff(A, B, apix, res=10, env=None) -> (A - a*B - c, a, c)
-  noise_sd(pairs, ...)               -> sd of the same difference for noise pairs (thresholds)
-  envelope(maps, apix)               -> soft mask from the mean of the maps
-CLI: mapdiff.py OUT.mrc A.mrc B.mrc [--res 10]
-"""
+"""Scale-matched difference maps between cryo-EM maps on the same grid"""
 import sys
 import numpy as np, mrcfile
 from scipy.ndimage import gaussian_filter, binary_dilation
 
 
 def lowpass(v, apix, res):
-    """Gaussian low-pass whose transfer function is 0.5 at 1/res (real-space sigma = res * sqrt(2 ln 2) / (2 pi))."""
+    """Gaussian low-pass whose transfer function is 0.5 at 1/res (real-space sigma = res * sqrt(2 ln 2) / (2 pi))"""
     return gaussian_filter(v.astype(np.float32), 0.1874 * res / apix) if res else v
 
 

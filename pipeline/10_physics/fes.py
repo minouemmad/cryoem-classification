@@ -13,7 +13,7 @@ from scipy.stats import norm
 DS, RUN = sys.argv[1], sys.argv[2]; NB, ALPHA, NC = 400, 0.05, 3
 B = os.environ.get("WORK", "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/model_pipeline") + "/"; MAPS = os.environ.get("MAPS", B + "purify") + "/"; SD = os.environ.get("SETS_DIR", B + "od") + "/"; O = f"{MAPS}{DS}_full/phys/"; os.makedirs(O, exist_ok=True)
 S = np.load(f"{B}pipe/{DS}/{RUN}/iter2/S_final.npy")[:, :NC].astype(np.float64); N = len(S); rs = np.random.default_rng(0)
-med = np.median(S, 0); mad = np.median(np.abs(S - med), 0) * 1.4826; Z = (S - med) / mad          # robust standardization (axes in robust sd units)
+med = np.median(S, 0); mad = np.median(np.abs(S - med), 0) * 1.4826; Z = (S - med) / mad
 half = rs.permutation(N) < N // 2
 
 
@@ -24,7 +24,7 @@ def smooth(Hc, sig): return gaussian_filter(Hc, sig, mode="constant", truncate=4
 
 
 def lcv(X, edges):
-    """isotropic bandwidth (robust-sd units) maximizing the held-out log likelihood; returns the full-data bandwidth in bins per axis."""
+    """isotropic bandwidth (robust-sd units) maximizing the held-out log likelihood; returns the full-data bandwidth in bins per axis"""
     w = np.array([e[1] - e[0] for e in edges]); Ht, Hv = hist(X[half], edges), hist(X[~half], edges); best = None
     for h in np.geomspace(0.01, 1.0, 30):
         p = smooth(Ht, h / w); p = p / p.sum(); ll = float((Hv * np.log(np.maximum(p, 1e-300))).sum())
@@ -61,7 +61,7 @@ def merge_tree(G, valid):
 def landscape(axes, nbins):
     X = Z[:, axes]; edges = [np.linspace(*np.quantile(X[:, k], [0.0005, 0.9995]), nbins + 1) for k in range(len(axes))]
     h, sig = lcv(X, edges); Hc = hist(X, edges); n_in = Hc.sum(); p = smooth(Hc, sig)
-    valid = p >= 1.0                                       # at least one particle expected in the cell (smoothed count)
+    valid = p >= 1.0
     G = -np.log(np.maximum(p / n_in, 1e-300)); G = G - G[valid].min()
     deaths = merge_tree(np.where(valid, G, np.inf), valid); m = max(1, len(deaths)); bars = np.zeros((NB, len(deaths)))
     pr = (Hc / n_in).ravel()
@@ -81,7 +81,6 @@ def landscape(axes, nbins):
                 basins=sorted(basins, key=lambda x: -x["z"]), G_range_kT=round(float(G[valid].max()), 2)), np.where(valid, G, np.nan), cen
 
 
-# seed reproducibility of the coordinates (independent seed-1 run of the same method)
 rel = None; s1 = f"{B}pipe/{DS}/{RUN}_s1/iter2/S_final.npy"
 if os.path.exists(s1) and not RUN.endswith("_s1"):
     T = np.load(s1).astype(np.float64); k = rs.choice(N, min(60000, N), replace=False); A1 = np.c_[T[k], np.ones(len(k))]

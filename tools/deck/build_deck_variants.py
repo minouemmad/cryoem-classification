@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""(2026-11-28) RPC variants deck, same layout as CFTR_RPC_vs_heteroref_fullres_K2-8.pptx: one section per variant of the main-coordinate step
-(codebook = start_vq, diffusion map = start_diffmap, MLP autoencoder = start_mlp); per dataset a table + one slide per K = 2-8 with ALL heteroref maps (top),
-the K variant class maps (bottom), particles + masked GSFSC under every map, and a cc matrix.
-Route for every map: ONE consensus NU per dataset (full-size particles, CTF refined); each class keeps those poses and is simply reconstructed
-(homo_reconstruct) -> one frame, one alignment quality for all classes.  Heteroref classes (and J4001 Alt0/Alt1) reconstructed the same way.
-Top-row pictures + captions: the original heteroref maps where on disk (as in the K2-8 deck); cc always between the same-route reconstructions.
-Usage: build_deck_variants.py IN.pptx DATA_FULL DATA_OWN OUT.pptx      (IN = CFTR_fullres_maps_11_27.pptx: only its title slide, heteroref captions and slide size are used)"""
+"""(2026-11-28) RPC variants deck, same layout as CFTR_RPC_vs_heteroref_fullres_K2-8.pptx: one section per variant of the main-coordinate step"""
 import json, os, re, sys
 from PIL import Image
 from pptx import Presentation
@@ -17,7 +11,7 @@ IN, DF, DO, OUT = sys.argv[1], sys.argv[2].rstrip("/") + "/", sys.argv[3].rstrip
 CROP = os.path.join(os.path.dirname(os.path.abspath(OUT)), ".deck_crops_var"); os.makedirs(CROP, exist_ok=True)
 C = lambda n: [f"C{i:02d}" for i in range(6, 6 + n)]
 KS = list(range(2, 9))
-ROUTE = os.environ.get("ROUTE", "recon")   # (11-28) "nu" = own-pose NU per class (heteroref too, nu_hetero/nu_alt); "recon" = consensus-pose reconstructions
+ROUTE = os.environ.get("ROUTE", "recon")
 P = "nu" if ROUTE == "nu" else "recon"
 RT = "own-pose NU" if P == "nu" else "consensus-pose recon"
 DSN = {"J4001": ("J4001 · gP25 WT", ["P6", "P7", "P8", "Alt"], "320 px (0.83 Å/px)", lambda h: None if h == "Alt" else f"class_{h}"),
@@ -40,7 +34,7 @@ METHODS += [("ica", "RPC-ICA", "ICA: FastICA of the residual-PCA coordinates (in
              "two heaviest states is the main coordinate."),
             ("umap", "RPC-UMAP", "UMAP: 1-D manifold embedding of the residual-PCA coordinates (fuzzy-graph cross-entropy, optimized - not an eigenproblem) on a "
              "50,000-particle subsample, extended to every particle by k-NN regression.")]
-SEL = os.environ.get("DECK_METHODS")   # (11-28) e.g. DECK_METHODS=ica -> a deck for one method; default = RPC + codebook + diffusion map + MLP
+SEL = os.environ.get("DECK_METHODS")
 METHODS = [x for x in METHODS if x[0] in SEL.split(",")] if SEL else METHODS[:4]
 DARK = RGBColor(0x1F, 0x2A, 0x37); GREY = RGBColor(0x6B, 0x72, 0x80); TEAL = RGBColor(0x2A, 0x9D, 0x8F); NAVY = RGBColor(0x4A, 0x5D, 0x7E)
 LIGHT = RGBColor(0xF3, 0xF4, 0xF6); WHITE = RGBColor(255, 255, 255); W = 13.333
@@ -51,14 +45,13 @@ data = {d: json.load(open(DF + d + "/collect.json")) for d in DSN if os.path.exi
 CCA = {d: json.load(open(DF + d + "/cc_all.json")) for d in DSN if os.path.exists(DF + d + "/cc_all.json")}
 ccv = lambda ds, a, b: CCA.get(ds, {}).get(a, {}).get(b)
 ORIG = {}
-for s in prs.slides:   # original full-data heteroref stats from the input deck's captions (J4001 replaced by the job values)
+for s in prs.slides:
     d = next((d for d in DSN if title_of(s).startswith(DSN[d][0]) and "all heterorefinement" in title_of(s)), None)
     if not d or d == "J2708": continue
     for sh in s.shapes:
         m = sh.has_text_frame and re.match(r"(\S+)\n([\d,]+) particles\n(\d+\.\d+) Å \(full-data", sh.text_frame.text)
         if m: ORIG[(d, m.group(1))] = (int(m.group(2).replace(",", "")), float(m.group(3)))
 ORIG.update(JOBSTATS)
-# ---- keep only the title slide
 lst = prs.slides._sldIdLst
 for i in range(len(lst) - 1, 0, -1):
     el = lst[i]; prs.part.drop_rel(el.rId); lst.remove(el)
@@ -103,7 +96,6 @@ def crop(src, bb, tag):
     out = f"{CROP}/{tag}.png"
     if not os.path.exists(out): im = Image.open(src).convert("RGBA").crop(bb); bg = Image.new("RGB", im.size, "white"); bg.paste(im, (0, 0), im); bg.save(out)
     return out
-# ---- method slide
 s = prs.slides.add_slide(prs.slide_layouts[6])
 header(s, "RPC and its variants: only the main-coordinate step changes", "Same residual-PCA clustering (RPC) pipeline; step 3 (how the main heterogeneity coordinate is found) is swapped. No neural network on images, no heteroref input.")
 steps = [("Shared steps", "Fixed consensus poses → probabilistic PCA of particle–consensus residuals (8 directions, 50–7 Å) → [main coordinate] → conditioned iterative search "
@@ -113,7 +105,6 @@ steps = [("Shared steps", "Fixed consensus poses → probabilistic PCA of partic
           "one frame and one alignment quality for all classes. Heteroref classes reconstructed the same way."))]
 for i, (a, b) in enumerate(steps):
     y = 1.55 + i * 0.9; text(s, 0.6, y, 3.0, 0.8, a, 14, TEAL, True); text(s, 3.6, y + 0.02, 9.2, 0.9, b, 12, DARK)
-# ---- overview
 over = [["Dataset", "Method", "Consensus NU", f"Classes K 2–8, {RT}", f"Heteroref classes, {RT}"]]
 for ds in DSN:
     if ds not in data: continue
@@ -123,7 +114,6 @@ for ds in DSN:
         over.append([DSN[ds][0] if m == METHODS[0][0] else "", name, f"{fmt(res_of(R['nu_all']))} Å" if m == METHODS[0][0] else "", f"{min(v):.2f}–{max(v):.2f} Å" if v else "–", f"{min(hf):.2f}–{max(hf):.2f} Å" if hf and m == METHODS[0][0] else ""])
 table_slide(f"Overview: {METHODS[0][1] if SEL and len(METHODS) == 1 else 'RPC and variants'}, {'own-pose NU' if P == 'nu' else 'consensus poses'}", "Masked GSFSC 0.143. " + ("Every class NU-refined on its own poses, started from the consensus NU map." if P == "nu" else "All maps of a dataset share one consensus NU (its poses and CTF); classes are reconstructed, not refined."),
             over, [1.6, 1.2, 1.0, 2.0, 1.8], 11, 0.4)
-# ---- sections
 for m, name, desc in METHODS:
     s = prs.slides.add_slide(prs.slide_layouts[6]); text(s, 0.8, 2.6, W - 1.6, 1.0, name, 40, TEAL, True); text(s, 0.8, 3.7, W - 1.6, 1.5, desc, 16, DARK)
     for ds in DSN:

@@ -1,5 +1,4 @@
-"""(11-26) Split one window subset along the leading component of its conditional domain fit (median split, label-free) and write the STARs
-like win_build.py.  Usage: sub_split.py WIN DOM   (J4001, start_free S0 windows; z from pipe/J4001/dom_sub/<WIN>_<DOM>/ppca_sub_z.npy)"""
+"""(11-26) Split one window subset along the leading component of its conditional domain fit (median split, label-free) and write the STARs"""
 import json, os, sys
 from pathlib import Path
 import numpy as np, mrcfile

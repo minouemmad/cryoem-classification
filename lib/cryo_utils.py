@@ -1,6 +1,4 @@
-"""Shared helpers: latents, decoded volumes, class sets, 1-D splits, volume features, JSON / pickle I/O.
-Only load trusted cryoDRGN pickle files.
-"""
+"""Shared helpers: latents, decoded volumes, class sets, 1-D splits, volume features, JSON / pickle I/O"""
 from __future__ import annotations
 
 import hashlib
@@ -13,7 +11,6 @@ from scipy.ndimage import gaussian_filter
 from sklearn.cluster import MiniBatchKMeans
 
 from cryodrgn.mrcfile import parse_mrc
-
 
 
 def write_json(path: Path, value: dict | list) -> None:
@@ -54,7 +51,6 @@ def empty_output(path: Path) -> None:
 
 def load_latents(path: Path) -> np.ndarray:
     with path.open("rb") as stream:
-        # train_vae writes posterior means first, followed by log variances.
         z = np.asarray(pickle.load(stream), dtype=np.float64)
     if z.ndim == 1:
         z = z[:, None]
@@ -111,7 +107,7 @@ def fresh(path: Path) -> Path:
 
 
 def load_class_set(spec: list[str], uid: np.ndarray) -> tuple[str, list[str], np.ndarray]:
-    """spec = [SETNAME, LABEL=path.cs, ...] -> hard label per particle (-1 = none)."""
+    """spec = [SETNAME, LABEL=path.cs, ...] -> hard label per particle (-1 = none)"""
     order = np.argsort(uid)
     lab = np.full(len(uid), -1)
     names = []
@@ -129,17 +125,17 @@ def load_class_set(spec: list[str], uid: np.ndarray) -> tuple[str, list[str], np
 
 
 def weighted_pc1(F: np.ndarray, w: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Population-weighted mean and top principal direction of centre features (rows)."""
+    """Population-weighted mean and top principal direction of centre features (rows)"""
     w = w / w.sum()
     mu = w @ F
     X = (F - mu) * np.sqrt(w)[:, None]
-    ev, U = np.linalg.eigh(X @ X.T)  # Gram trick: rows (centres) << voxels
+    ev, U = np.linalg.eigh(X @ X.T)
     v = X.T @ U[:, -1]
     return mu, v / np.linalg.norm(v), ev[::-1][:3] / ev.sum()
 
 
 def kmeans1d(x: np.ndarray, k: int, iters: int = 100) -> np.ndarray:
-    """Thresholds of a 1-D k-means (quantile initialisation); k-1 increasing cut points."""
+    """Thresholds of a 1-D k-means (quantile initialisation); k-1 increasing cut points"""
     c = np.quantile(x, (np.arange(k) + 0.5) / k)
     for _ in range(iters):
         thr = 0.5 * (c[1:] + c[:-1])
@@ -181,7 +177,7 @@ def volume_features(paths, mask, box, apix, smooth_fwhm, metric, max_memory_gb):
 
 
 def cut_points(s, K, method, rng):
-    """K-1 increasing cut points on the 1-D scores s, or None when the method finds no K-way cut."""
+    """K-1 increasing cut points on the 1-D scores s, or None when the method finds no K-way cut"""
     if method == "kmeans":
         return kmeans1d(s, K)
     if method == "quantile":
@@ -191,7 +187,7 @@ def cut_points(s, K, method, rng):
         from sklearn.mixture import GaussianMixture
         g = GaussianMixture(K, n_init=3, random_state=0).fit(sub[:, None])
         grid = np.linspace(s.min(), s.max(), 4000)
-        lab = np.argsort(np.argsort(g.means_[:, 0]))[g.predict(grid[:, None])]   # rank of the most probable component
+        lab = np.argsort(np.argsort(g.means_[:, 0]))[g.predict(grid[:, None])]
         ch = np.flatnonzero(np.diff(lab) != 0)
         if len(ch) != K - 1 or not np.all(np.diff(lab[np.r_[0, ch + 1]]) > 0):
             return None

@@ -1,5 +1,4 @@
-"""(11-25) per run: half-set agreement of the residual models (initial = unconditioned, second = conditioned on the start bins), sharpening gain from the residual
-coordinates, and redundancy of the fully conditioned search coordinates.  Run on hudson in model_pipeline/."""
+"""(11-25) per run: half-set agreement of the residual models (initial = unconditioned, second = conditioned on the start bins), sharpening gain from the residual"""
 import glob, json, os, re, numpy as np
 P = "pipe/"; out = []
 def foldcos(f):

@@ -24,13 +24,12 @@ LOG = logging.getLogger("latent_diffusion")
 BETA_MIN, BETA_MAX, T_EPS = 0.1, 20.0, 1e-5
 
 
-# ----------------------------------------------------------------------------- SDE
 def log_mean_coeff(t):
     return -0.25 * t ** 2 * (BETA_MAX - BETA_MIN) - 0.5 * t * BETA_MIN
 
 
 def marginal(t):
-    """alpha(t), sigma(t) of the VP SDE perturbation kernel."""
+    """alpha(t), sigma(t) of the VP SDE perturbation kernel"""
     lm = log_mean_coeff(t)
     return torch.exp(lm), torch.sqrt(-torch.expm1(2.0 * lm))
 
@@ -39,7 +38,6 @@ def beta(t):
     return BETA_MIN + t * (BETA_MAX - BETA_MIN)
 
 
-# --------------------------------------------------------------------------- model
 class TimeEmbed(nn.Module):
     def __init__(self, dim):
         super().__init__()
@@ -67,11 +65,7 @@ class ResBlock(nn.Module):
 
 
 class EpsNet(nn.Module):
-    """eps_theta(x, t); score = -eps / sigma(t). MLP, no spatial structure.
-
-    mix_init (logit) enables the LSGM mixed score: eps = (1-a)*sigma*x + a*eps'(x, t),
-    a = sigmoid(mix) per dimension, i.e. a geometric mixture with the N(0, I) prior.
-    """
+    """eps_theta(x, t); score = -eps / sigma(t). MLP, no spatial structure"""
 
     def __init__(self, dim, width=512, blocks=4, temb=128, mix_init=None):
         super().__init__()
@@ -99,7 +93,6 @@ def score(model, x, t):
     return -model(x, t) / sigma[:, None]
 
 
-# ---------------------------------------------------------------------------- data
 def load_run(run: Path, epoch: int):
     with open(run / f"z.{epoch}.pkl", "rb") as fh:
         z = np.asarray(pickle.load(fh), dtype=np.float64)
@@ -122,7 +115,6 @@ def write_json(path: Path, obj) -> None:
     path.write_text(json.dumps(obj, indent=2, default=float) + "\n")
 
 
-# --------------------------------------------------------------------------- train
 def train(args) -> None:
     run = args.run.resolve()
     z, _ = load_run(run, args.epoch)
@@ -132,7 +124,6 @@ def train(args) -> None:
     perm = rng.permutation(len(z))
     n_hold = int(round(args.holdout * len(z)))
     hold, tr = np.sort(perm[:n_hold]), np.sort(perm[n_hold:])
-    # One global scale keeps Euclidean geometry (and hence density modes) intact.
     mean = z[tr].mean(0)
     scale = float(z[tr].std())
     np.save(out / "holdout_rows.npy", hold)
@@ -201,9 +192,8 @@ def train(args) -> None:
     LOG.info("Saved %s (%.1f min)", out / "model.pt", (time.time() - t0) / 60)
 
 
-# ------------------------------------------------------------------------ likelihood
 def ode_nll(model, x, steps=400):
-    """Exact-divergence probability-flow ODE log-likelihood (nats) in model units."""
+    """Exact-divergence probability-flow ODE log-likelihood (nats) in model units"""
     dim = x.shape[1]
     ts = torch.linspace(T_EPS, 1.0, steps + 1, device=x.device)
 
@@ -218,7 +208,7 @@ def ode_nll(model, x, steps=400):
         return drift.detach(), div.detach()
 
     logdet = torch.zeros(len(x), device=x.device)
-    for i in range(steps):  # Heun
+    for i in range(steps):
         t, h = ts[i], ts[i + 1] - ts[i]
         d1, v1 = f(x, t)
         xp = x + h * d1
@@ -233,9 +223,8 @@ def batched(fn, x, bs):
     return np.concatenate([fn(x[i:i + bs]) for i in range(0, len(x), bs)])
 
 
-# -------------------------------------------------------------------------- sampling
 def pc_sample(model, n, dim, device, steps=1000, snr=0.16, seed=0):
-    """Reverse-diffusion predictor + one Langevin corrector step (Song et al. 2021)."""
+    """Reverse-diffusion predictor + one Langevin corrector step (Song et al. 2021)"""
     g = torch.Generator(device=device).manual_seed(seed)
     x = torch.randn(n, dim, device=device, generator=g)
     ts = torch.linspace(1.0, T_EPS, steps, device=device)
@@ -243,22 +232,19 @@ def pc_sample(model, n, dim, device, steps=1000, snr=0.16, seed=0):
     with torch.no_grad():
         for t0 in ts:
             t = t0.expand(n)
-            # Langevin corrector; alpha_i = 1 - beta_i of the DDPM discretisation
             alpha = 1 - beta(t0) * dt
             grad = score(model, x, t)
             noise = torch.randn(x.shape, device=device, generator=g)
             step = 2 * alpha * (snr * noise.norm(dim=1).mean() / grad.norm(dim=1).mean()) ** 2
             x = x + step * grad + torch.sqrt(2 * step) * noise
-            # reverse-diffusion predictor (Euler-Maruyama on the reverse SDE)
             b = beta(t)[:, None]
             x_mean = x + (0.5 * b * x + b * score(model, x, t)) * dt
             x = x_mean + torch.sqrt(b * dt) * torch.randn(x.shape, device=device, generator=g)
     return x_mean.cpu().numpy()
 
 
-# ----------------------------------------------------------------------- fidelity
 def c2st(a, b, seed=0):
-    """Classifier two-sample test accuracy (0.5 = indistinguishable)."""
+    """Classifier two-sample test accuracy (0.5 = indistinguishable)"""
     from sklearn.ensemble import HistGradientBoostingClassifier
     from sklearn.model_selection import cross_val_score
     n = min(len(a), len(b))
@@ -279,15 +265,8 @@ def pc_tvd(ref, other, pcs, bins=100):
     return out
 
 
-# ------------------------------------------------------------------- mode discovery
 def ascend(model, x, t0, iters=1500, floor=0.1, bs=65536):
-    """Gradient ascent x <- x + c*score on p_t with c = max(sigma^2, floor).
-
-    c = sigma^2 is the Tweedie / mean-shift step; the floor keeps fine scales from
-    stalling (curvature of p_t <= 1/(w^2+sigma^2) for local data width w, so c*curv < 2).
-    Converges to local maxima of the smoothed density p_t (data convolved with
-    N(0, sigma_t^2) after scaling by alpha_t). Returns terminals in z-scaled units (x/alpha).
-    """
+    """Gradient ascent x <- x + c*score on p_t with c = max(sigma^2, floor)"""
     t = torch.tensor(t0, device=x.device)
     a, s = marginal(t)
     c = max(s.item() ** 2, floor)
@@ -297,14 +276,14 @@ def ascend(model, x, t0, iters=1500, floor=0.1, bs=65536):
             y = a * x[i:i + bs]
             tt = t.expand(len(y))
             for _ in range(iters):
-                y = y - (c / s) * model(y, tt)  # score = -eps / sigma
-            gnorm.append((s * model(y, tt)).norm(dim=1) / s)  # |score|*sigma
+                y = y - (c / s) * model(y, tt)
+            gnorm.append((s * model(y, tt)).norm(dim=1) / s)
             res.append(y / a)
     return torch.cat(res), torch.cat(gnorm)
 
 
 def merge_terminals(term, tol):
-    """Group ascent terminals: grid-dedupe then single linkage at distance tol."""
+    """Group ascent terminals: grid-dedupe then single linkage at distance tol"""
     from scipy.cluster.hierarchy import fcluster, linkage
     key = np.round(term / (tol / 4)).astype(np.int64)
     uniq, inv = np.unique(key, axis=0, return_inverse=True)
@@ -330,7 +309,7 @@ def hessian_eigs(model, x, t0):
 
 
 def path_logp(model, xa, xb, t0, n=200):
-    """Relative log p_t along the straight segment a->b by line-integrating the score."""
+    """Relative log p_t along the straight segment a->b by line-integrating the score"""
     u = torch.linspace(0, 1, n, device=xa.device)[:, None]
     pts = xa[None] + u * (xb - xa)[None]
     with torch.no_grad():
@@ -358,7 +337,6 @@ def modes_at_scale(model, x_all, t0, min_frac, device):
     for i in range(len(major)):
         for j in range(i + 1, len(major)):
             lp = path_logp(model, ctr[i], ctr[j], t0)
-            # depth below the lower endpoint (straight path: upper bound on the true barrier)
             barriers[f"{i}-{j}"] = float(min(lp[0], lp[-1]) - lp.min())
     return dict(t=t0, alpha=alpha, sigma=sigma, sigma_over_alpha=sigma / alpha,
                 n_terminals=int(len(counts)), n_major=int(len(major)),
@@ -384,9 +362,8 @@ def analyze(args) -> None:
     tr = np.setdiff1d(np.arange(len(z)), hold)
     rng = np.random.default_rng(0)
     res = dict(model=str(out / "model.pt"))
-    log_jac = -dim * math.log(scale)  # nats: log p_z = log p_x - D log(scale)
+    log_jac = -dim * math.log(scale)
 
-    # 1. likelihood: diffusion (PF-ODE) vs Gaussian / BIC-selected GMM, held-out vs train
     tr_sub = rng.choice(tr, len(hold), replace=False)
     f = lambda a: ode_nll(model, torch.tensor(a, dtype=torch.float32, device=device))
     ll_ho = batched(f, x[hold], 16384) + log_jac
@@ -405,10 +382,9 @@ def analyze(args) -> None:
     LOG.info("held-out LL: diffusion %.4f | train %.4f | gauss %.4f | GMM(k=%d) %.4f",
              ll_ho.mean(), ll_tr.mean(), gmm[1]["holdout_ll"], kbest, gmm[kbest]["holdout_ll"])
 
-    # 2. samples + fidelity
     samp = pc_sample(model, args.samples, dim, device, seed=args.seed)
     np.save(out / "samples_z.npy", samp * scale + mean)
-    gauss = rng.standard_normal((args.samples, dim))  # VAE N(0,I) prior, in z units
+    gauss = rng.standard_normal((args.samples, dim))
     gauss_x = (gauss - mean) / scale
     pcs = np.linalg.eigh(np.cov(x[tr].T))[1][:, ::-1].T
     ref = x[rng.choice(hold, min(len(hold), args.samples), replace=False)]
@@ -422,7 +398,6 @@ def analyze(args) -> None:
              *[res["fidelity"][k] for k in ("c2st_diffusion_vs_holdout",
                                             "c2st_train_vs_holdout", "c2st_vae_prior_vs_holdout")])
 
-    # 3. clustering of generated samples (as specified) vs equal-size real z
     sc = {}
     for name, data in (("samples", samp), ("real_z", x[rng.choice(len(x), len(samp), replace=False)])):
         sil = {}
@@ -436,7 +411,6 @@ def analyze(args) -> None:
     res["sample_clustering"] = sc
     LOG.info("sample clustering: %s", sc)
 
-    # 4. scale-space score ascent from every particle
     x_all = torch.tensor(x, dtype=torch.float32, device=device)
     scales, labels = [], {}
     for t0 in args.t_grid:
@@ -455,7 +429,6 @@ def analyze(args) -> None:
     LOG.info("Wrote %s", out / "analysis.json")
 
 
-# --------------------------------------------------------------------------- decode
 def decode(args) -> None:
     out = args.outdir.resolve()
     res = json.loads((out / "analysis.json").read_text())
@@ -467,7 +440,6 @@ def decode(args) -> None:
     dest = out / f"modes_t{args.t:g}"
     dest.mkdir(exist_ok=False)
     np.savetxt(dest / "modes_z.txt", centers, fmt="%.10g")
-    # nearest observed particle to each mode, for provenance
     z, _ = load_run(run, ck["epoch"])
     near = [int(np.argmin(((z - c) ** 2).sum(1))) for c in centers]
     write_json(dest / "modes.json", dict(t=args.t, populations=info["major_frac"],

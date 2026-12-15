@@ -1,9 +1,4 @@
-"""(11-25) Score the axis windows (label-free picks; heterorefinement maps only to evaluate).  Maps on one scale as od_compare: 10 A, protein mask,
-linear fit to the consensus, d2 = |x - y|^2 / |most distant reference pair|^2.
-stage 1 (position, sd 0.10, centres 0.1..0.9): end maps = the two extreme windows; pick = interior window farthest from the straight line between them
-        (off-line^2 / |end - end|^2) -> prints "STAGE2 <DS> <RUN> <j> <centre>" when no stage-2 set exists yet (the Argon loop builds + queues it).
-stage 2 (size at that centre, sd 0.04 .. 0.22 plus the stage-1 0.10 map): pick = the size whose map changes least from its neighbouring sizes
-        (mean d2 to the next smaller and next larger size; interior sizes only).  Writes od/win_score.json."""
+"""(11-25) Score the axis windows (label-free picks; heterorefinement maps only to evaluate).  Maps on one scale as od_compare: 10 A, protein mask,"""
 import glob, json, os, sys, numpy as np, mrcfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../lib" if "pipeline" in __file__ else "../lib")); from fastbp import lowpass
 RC = os.environ.get("RES", "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn") + "/"; MR = RC + "J4001_gP25_WT/method_rank/fits/"; OD = RC + "model_pipeline/od/"; ds = "J4001"

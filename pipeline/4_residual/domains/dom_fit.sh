@@ -1,7 +1,4 @@
 #!/bin/bash
-# (11-25) Per-domain residual models for J4001 (label-free): the same residual model as the pipeline's first step (mp_ppca.py, random bins = consensus reference,
-# K=4 components, 30 EM iterations, 50-7 A, two-fold), with the eigen-volumes confined to ONE domain: TMD1 / NBD1 / TMD2 / NBD2 from the fitted V-shape model
-# (method_rank/knee/regions.npz), each dilated by 2 voxels (~8 A) and kept inside the protein envelope.  Out: pipe/J4001/domain_fit/<DOM>/ppca_dom_*.  Usage: dom_fit.sh GPU
 source "$(dirname "$(readlink -f "$0")")/../../../config/env.sh"; B=$WORK; R=$RES
 O=$B/pipe/J4001/domain_fit; mkdir -p $O; read -r _ STK POS CTF ENV64 _ <<< "$(grep -E '^J4001 ' $DATASETS)"
 for DOM in TMD1 NBD1 TMD2 NBD2; do

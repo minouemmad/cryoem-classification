@@ -1,6 +1,4 @@
-"""Domain occupancy of P8-like maps.  Usage: nbd_occ.py DS HETIDX (index of the reference heteroref class in recon_hetero_g*)
-Per map: NBD1/TMD, NBD2/TMD, TMD2/TMD1 mean density, divided by the same ratio in the consensus NU map (1 = like consensus).
-Maps: the reference class's own particles (own-pose NU and consensus-pose recon), then for every method and K the class closest to it."""
+"""Domain occupancy of P8-like maps.  Usage: nbd_occ.py DS HETIDX (index of the reference heteroref class in recon_hetero_g*)"""
 import os, glob, json, sys, numpy as np, mrcfile
 B = os.environ.get("WORK", "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/model_pipeline") + "/"; MAPS = os.environ.get("MAPS", B + "purify") + "/"; SD = os.environ.get("SETS_DIR", B + "od") + "/"; DS, H = sys.argv[1], int(sys.argv[2])
 PD = os.environ.get("CS_PROJECT_DIR", "/data/hCFTR/mae2183/cs_projects/CS-j4001-rae-window-centre-scan-plateau-sizes") + "/"

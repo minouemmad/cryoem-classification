@@ -1,16 +1,4 @@
-"""Grow-K search for distinct class volumes under two definitions, label-free (NO heteroref map or label is read).
-Maps: own-pose NU maps nu_<M>_K<k>_g<j> (seed-0 run) and nu_<M>s1_K<k>_g<j> (independent seed-1 run of the same method) in $MAPS/<DS>_full.
-Fields: difference from the consensus NU map, from the mean of the two half maps (scaled to the consensus inside the envelope); noise field n = (A - B) / 2.
-Explain: the candidate's difference is fitted by a NON-NEGATIVE mix of the volumes already found -> residual r (and its noise field).
-Blob test (3D Laplacian of Gaussian, scale-normalized, sigma 4.2-12.5 A): T = max over scales / envelope of |LoG(r)| / sd(LoG(noise)); null = phase-randomized
-noise fields, Gumbel fit; significant at alpha = 0.05 / (maps tested at that K).
-  DEF1 (seed-reproducible): significant AND reproduced: the residual's LoG pattern correlates with the residual of some seed-1 map at the same K (explained by the
-       same set) beyond chance (null: phase-randomized copies of the candidate's residual, Gumbel fit of the max correlation, alpha = 0.05), and that seed-1 residual
-       is itself significant.
-  DEF2 (effect size): significant AND residual signal >= the noise of one class map at that K: (|LoG r|^2 - |LoG n_r|^2) / median_k |LoG n_k|^2 >= 1 at some scale.
-Growth: K = 2, 3, ...; stop after PATIENCE (3) consecutive K with nothing new; K* = last K that added a volume.  Merge at K*: i and j are the same if neither is
-NEW given the other (same rule; alpha corrected for all pairs); pooled = connected components.
-Usage: kgrow.py DS M [KMAX=12] -> $MAPS/<DS>_full/kgrow/<M>_def{1,2}.json; prints 'DEF<d> STOP <K*>' or 'DEF<d> CONTINUE <K>' per definition"""
+"""Grow-K search for distinct class volumes under two definitions, label-free (NO heteroref map or label is read)"""
 import json, os, sys, numpy as np, mrcfile
 from scipy.ndimage import gaussian_laplace
 from scipy.optimize import nnls
@@ -27,7 +15,7 @@ def to64(v):
     return np.real(np.fft.ifftn(np.fft.ifftshift(F[c - 32:c + 32, c - 32:c + 32, c - 32:c + 32]))).astype(np.float32) * (64 / n) ** 3
 
 
-def LoG(v): return np.array([(gaussian_laplace(v, s) * s * s)[env] for s in SIG])     # (scales, envelope voxels)
+def LoG(v): return np.array([(gaussian_laplace(v, s) * s * s)[env] for s in SIG])
 
 
 c0 = to64(mrcfile.read(col["nu_all"]["map"]).astype(np.float32)); F = {}
@@ -36,7 +24,7 @@ def fields(key):
     b = to64(mrcfile.read(f.replace("volume_map.mrc", "volume_map_half_B.mrc")).astype(np.float32)); x = (a + b) / 2; s = float(x[env] @ c0[env]) / float(x[env] @ x[env])
     return s * x - c0, s * (a - b) / 2
 def get(key):
-    """difference d (envelope voxels) and the LoG (scales x envelope) of d and of its noise field; one cache file per map, written once."""
+    """difference d (envelope voxels) and the LoG (scales x envelope) of d and of its noise field; one cache file per map, written once"""
     r = col.get(key)
     if not r or not r.get("map") or not r.get("final"): return None
     if key not in F:
@@ -52,9 +40,8 @@ def resid(key, refs):
     return d - sum(w * get(k)[0] for w, k in zip(a, refs)), Ld - sum(w * get(k)[1] for w, k in zip(a, refs)), Ln - sum(w * get(k)[2] for w, k in zip(a, refs))
 T_of = lambda Lr, Lrn: float(max(np.abs(Lr[i]).max() / Lrn[i].std() for i in range(len(SIG))))
 def phase_rand(v):
-    if v.ndim == 1: g = np.zeros(env.shape, np.float32); g[env] = v; v = g      # envelope-only field embedded in the grid
+    if v.ndim == 1: g = np.zeros(env.shape, np.float32); g[env] = v; v = g
     G = np.fft.rfftn(v); return np.fft.irfftn(G * np.exp(1j * rs.uniform(0, 2 * np.pi, G.shape)), v.shape).astype(np.float32)
-# null of T (pooled, z is normalized per field)
 NULL = D + f"kgrow/{M}_v3_nullT.npy"
 if os.path.exists(NULL): nullT = np.load(NULL)
 else:
@@ -107,7 +94,7 @@ for deff in (1, 2):
     keys = [k for k in (f"nu_{M}_K{kstar}_g{j}" for j in range(kstar)) if get(k) is not None]; L = len(keys); S = [[None] * L for _ in range(L)]
     for i in range(L):
         for j in range(L):
-            if i != j: S[i][j] = bool(test(keys[i], [keys[j]], kstar, L * (L - 1), deff)[0])   # True: i has structure j does not explain
+            if i != j: S[i][j] = bool(test(keys[i], [keys[j]], kstar, L * (L - 1), deff)[0])
     par = list(range(L))
     def root(x):
         while par[x] != x: x = par[x]

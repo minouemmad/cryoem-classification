@@ -1,6 +1,4 @@
-"""Pairwise cc of (map - consensus) for EVERY own-pose NU map and consensus-pose reconstruction of $MAPS/<DS>_full (keys nu_*, from cs/collect.json), same definition as rb_collect:
-64^3 Fourier crop, 8 A Gaussian low-pass, inside the dataset envelope, map scaled to the consensus before subtraction.  Writes <DS>_full/cs/cc_all.json {key: {key2: cc}}.
-Usage: cc_all.py DS"""
+"""Pairwise cc of (map - consensus) for EVERY own-pose NU map and consensus-pose reconstruction of $MAPS/<DS>_full (keys nu_*, from cs/collect.json), same definition as rb_collect:"""
 import os, json, sys, numpy as np, mrcfile
 DS = sys.argv[1]; B = os.environ.get("WORK", "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/model_pipeline") + "/"; MAPS = os.environ.get("MAPS", B + "purify") + "/"; SD = os.environ.get("SETS_DIR", B + "od") + "/"; D = f"{MAPS}{DS}_full/cs/"
 row = [l.split() for l in open(os.environ.get("DATASETS", B + "datasets.tsv")) if l.split() and l.split()[0] == DS][0]; ap64 = float(row[6]); env = np.load(row[4]).astype(bool)

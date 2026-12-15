@@ -1,6 +1,4 @@
-"""ChimeraX (2026-11-27): renders of the class maps of one dataset.  env D = $MAPS/<DS><TAG>/render (from render_prep.py).  All maps share the consensus-pose
-frame, so one camera serves the whole dataset: long axis of the consensus vertical, two side views 90 degrees apart.  Surface at a fixed enclosed volume (env VOL, A^3),
-coloured by (class - consensus): blue = less density, red = more.  -> D/<key>_v1.png, <key>_v2.png, consensus_v1/2.png"""
+"""ChimeraX (2026-11-27): renders of the class maps of one dataset.  env D = $MAPS/<DS><TAG>/render (from render_prep.py).  All maps share the consensus-pose"""
 import json, os
 import numpy as np
 from chimerax.core.commands import run

@@ -1,7 +1,4 @@
-"""Short talk deck: datasets, the RPC-ICA pipeline, variant choice, K choice, per-dataset results vs heteroref, issues.
-DATA holds variant_scores.json (score_variants.py), variant_table.json, krules.json (krules.py), cls2d/montage_*.png (cls2d.py / avg2d.py),
-fit/*.png (pdbfit_render.py), old/*.png (homogeneous vs NU consensus), plots/*.png (present_plots.py) and renders/ (7_refine/maps/render.sh).
-Usage: build_deck_present.py DATA OUT.pptx"""
+"""Short talk deck: datasets, the RPC-ICA pipeline, variant choice, K choice, per-dataset results vs heteroref, issues"""
 import json, sys, os, numpy as np
 from pptx import Presentation
 from pptx.util import Inches, Pt
@@ -90,13 +87,11 @@ def table(s, x, y, w, rows, colw, size=12, rowh=0.34, bold_rows=(), head_fill=LI
     return t
 
 
-# 1 title
 s = prs.slides.add_slide(prs.slide_layouts[6])
 text(s, 0.8, 2.3, W - 1.6, 1.2, "Label-free conformational classes of CFTR", 36, DARK, True)
 text(s, 0.8, 3.3, W - 1.6, 0.8, "Residual-PCA clustering (ICA start) on four cryo-EM datasets: method choice, number of classes, and comparison with heterorefinement", 18, GREY)
 text(s, 0.8, 5.6, W - 1.6, 0.4, "December 1, 2026", 14, GREY)
 
-# 2 datasets
 s = slide("Four datasets", "Representative 2D class averages of single CFTR particles in detergent micelles (TMDs in the micelle, NBDs below)")
 cw = (W - 1.0) / 4
 for i, d in enumerate(DS):
@@ -106,7 +101,6 @@ for i, d in enumerate(DS):
     text(s, x, 5.9, cw - 0.2, 0.7, [f"{n:,} particles", f"consensus map {CONS[d]:.2f} Å"], 14, GREY, align=PP_ALIGN.CENTER)
 text(s, 0.5, 6.7, W - 1, 0.5, "2D averages: original cryoSPARC 2D classification jobs; E1371Q + ATP: particles grouped by refined viewing direction and averaged (original 2D files unreadable on the NAS).", 11, GREY)
 
-# 3 pipeline
 s = slide("Pipeline: residual-PCA clustering with an ICA start", "Every particle keeps one pose from a single consensus refinement; classes are found in image residuals, then each class is refined on its own")
 X = [0.45, 4.75, 9.05]; Y = [1.45, 4.35]; PW = 3.85; PH = 2.75
 steps = [("1  Fit a PDB model", "V-shaped model (WT) or NBD-dimer 6MSM (E1371Q) fitted into the consensus map → protein envelope and TMD1/TMD2/NBD1/NBD2 masks"),
@@ -133,7 +127,6 @@ for k, (t, d) in enumerate(steps):
     if k % 3 < 2: arrow(s, x + PW - 0.05, y + 0.16, x + PW + 0.35, y + 0.16)
 arrow(s, X[2] + 1.9, Y[0] + PH + 0.0, X[0] + 1.9, Y[1] - 0.05)
 
-# 4 variant choice
 s = slide("Which variant? Seven ways to pick the starting coordinate", "Scored against the heteroref classes (comparison only, never used inside the method) and against an independent seed")
 rows = [["Start coordinate", "Volume similarity\n(K 2–8)", "Size agreement\n(K 2–8)", "Seed reproducibility\n(ARI, K 2–8)", "At chosen K:\nvolume · size · seed"]]
 order = sorted(VT, key=lambda m: -sum(VT[m]["elbow"]))
@@ -148,7 +141,6 @@ bullets(s, 8.5, 1.5, 4.4, 5.4, [
     "ICA: most reproducible and best combined score at the chosen K → used from here on"], 13, 7)
 text(s, 0.5, 6.85, 7.6, 0.4, "Means over the four datasets; all maps own-pose NU refined.", 11, GREY)
 
-# 5 K choice
 s = slide("How many classes? A label-free rule that stops", "Rules tested without any heteroref input; judged by whether a second seed gives the same K and by the maps it yields")
 pic(s, H + "plots/elbow.png", 0.4, 1.45, w=5.6)
 def kr(ds, rule):
@@ -172,7 +164,6 @@ bullets(s, 6.3, 5.0, 6.6, 2.0, [
     "Growth test and cross-validation keep splitting: the particles form a continuum (one free-energy basin in every dataset)",
     "Chosen: elbow → K = 3, 3, 3, 4"], 13, 5)
 
-# 6-9 results
 for d in DS:
     K = KSEL[d]; r = V[d]["rows"][f"ica_K{K}"]; h = V[d]["hetero"]; nh = len(h["names"]); C = np.array(r["C"])
     s = slide(f"{NAME[d]}: ICA classes (K = {K}) vs heterorefinement",
@@ -192,7 +183,6 @@ for d in DS:
                                     f"matched share: {100 * r['p'][g]:.0f}%"], 10.5, DARK, align=PP_ALIGN.CENTER)
     text(s, 0.5, 6.95, W - 1, 0.35, "cc = correlation of (class map − consensus) difference maps, 8 Å. Matched share = summed size of our classes whose closest heteroref map is this one." + (" Heteroref C12–C14 (< 9k particles each) not shown." if d == "J399" else ""), 10, GREY)
 
-# 10 issues
 s = slide("Current issues and next steps")
 text(s, 0.5, 1.3, 6.0, 0.4, "Issues", 18, DARK, True)
 bullets(s, 0.5, 1.8, 6.0, 5.2, [

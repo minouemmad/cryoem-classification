@@ -1,4 +1,4 @@
-"""(1) END LADDER: nested hard windows anchored at each end of the main axis (sizes 10k ... 110k), no class and no size assumed - the end map will be chosen from the refined ladder by the stability rule """
+"""(1) END LADDER: nested hard windows anchored at each end of the main axis (sizes 10k ... 110k), no class and no size assumed - the end map will be chosen from the refined ladder by the stability rule"""
 import hashlib, json
 from pathlib import Path
 import numpy as np
@@ -8,7 +8,7 @@ S0 = np.load(A / 'pc_scan_J4001_rae_nuposes.scores.npy'); N = len(S0)
 MODELS = dict(rae=A / 'pc_scan_J4001_rae_nuposes.scores.npy', vae=A / 'pc_scan_J4001_128_nuposes_seed31337_e50.scores.npy')
 SIZES = [10000, 15000, 22000, 33000, 50000, 75000, 110000]
 def load(m):
-    S = np.load(MODELS[m]); sg = float(np.sign(np.corrcoef(S[:, 0], S0[:, 0])[0, 1])); S = S * np.array([sg] + [1.0] * (S.shape[1] - 1))     # only PC1 sign aligned
+    S = np.load(MODELS[m]); sg = float(np.sign(np.corrcoef(S[:, 0], S0[:, 0])[0, 1])); S = S * np.array([sg] + [1.0] * (S.shape[1] - 1))
     order = np.argsort(S[:, 0], kind='stable'); rank = np.empty(N); rank[order] = np.arange(N) / N; return S, order, rank, sg
 def write(name, K, groups, info, meta):
     d = A / name / 'groups'; d.mkdir(parents=True, exist_ok=True); wins = []

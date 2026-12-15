@@ -22,90 +22,69 @@ from cryodrgn.source import ImageSource
 from cryodrgn.utils import load_pkl
 
 
-# --------------------------------------------------------------------------- #
-# 3D Hartley of a volume, symmetrised to the odd (D+1) lattice
-# --------------------------------------------------------------------------- #
 def build_ht3(vol: torch.Tensor) -> torch.Tensor:
-    """(D,D,D) real volume -> (1,1,D+1,D+1,D+1) symmetrised Hartley for grid_sample.
-
-    Symmetrisation copies the first plane/row/col to a new last index so the DC
-    term sits at the exact centre of an ODD grid (index D/2), matching
-    grid_sample(align_corners=True) where the normalised coord 0 maps to centre.
-    """
-    ht = htn_center(vol)                       # (D,D,D), DC at index D//2
+    """(D,D,D) real volume -> (1,1,D+1,D+1,D+1) symmetrised Hartley for grid_sample"""
+    ht = htn_center(vol)
     D = ht.shape[-1]
     s = torch.empty((D + 1, D + 1, D + 1), dtype=ht.dtype)
     s[:D, :D, :D] = ht
     s[-1, :, :] = s[0, :, :]
     s[:, -1, :] = s[:, 0, :]
     s[:, :, -1] = s[:, :, 0]
-    return s[None, None]                        # (1,1,D+1,D+1,D+1)
+    return s[None, None]
 
 
 def extract_slices(ht3: torch.Tensor, coords: torch.Tensor,
                    rot: torch.Tensor) -> torch.Tensor:
-    """Central-slice a symmetrised 3D Hartley at rotated lattice coords.
-
-    ht3:    (1,1,Ds,Ds,Ds)  symmetrised Hartley (Ds = D+1, odd)
-    coords: (N,3) lattice coords in [-0.5, 0.5]  (extent=0.5, z-plane)
-    rot:    (B,3,3) cryoDRGN pose rotations   ->  slice at (coords @ rot)
-    returns (B,N) Hartley values of the projection
-    """
+    """Central-slice a symmetrised 3D Hartley at rotated lattice coords"""
     B = rot.shape[0]
     N = coords.shape[0]
-    cc = torch.matmul(coords.unsqueeze(0).expand(B, -1, -1), rot)   # (B,N,3)
-    # coords in [-0.5,0.5]; grid_sample wants [-1,1]  ->  *2  (extent=0.5)
+    cc = torch.matmul(coords.unsqueeze(0).expand(B, -1, -1), rot)
     g = 2.0 * cc
-    # grid_sample last-dim order is (x,y,z) = (W,H,D); volume axes are (z,y,x)
-    grid = torch.stack([g[..., 0], g[..., 1], g[..., 2]], dim=-1)   # (B,N,3)
+    grid = torch.stack([g[..., 0], g[..., 1], g[..., 2]], dim=-1)
     grid = grid.view(B, 1, 1, N, 3)
     out = F.grid_sample(ht3.expand(B, -1, -1, -1, -1), grid,
                         mode="bilinear", align_corners=True,
-                        padding_mode="zeros")                       # (B,1,1,1,N)
+                        padding_mode="zeros")
     return out.view(B, N)
 
 
 def compute_ctf_batch(freqs2d: torch.Tensor, ctf_params: torch.Tensor) -> torch.Tensor:
-    """freqs2d (N,2) cycles/pixel ; ctf_params (B,8)=[Apix,dfu,dfv,dfang,kV,cs,w,ph]."""
+    """freqs2d (N,2) cycles/pixel ; ctf_params (B,8)=[Apix,dfu,dfv,dfang,kV,cs,w,ph]"""
     B = ctf_params.shape[0]
     N = freqs2d.shape[0]
     apix = ctf_params[:, 0].view(B, 1, 1)
-    freqs = freqs2d.unsqueeze(0).expand(B, N, 2) / apix            # (B,N,2)
+    freqs = freqs2d.unsqueeze(0).expand(B, N, 2) / apix
     c = ctf_mod.compute_ctf(freqs, *torch.split(ctf_params[:, 1:], 1, 1))
     return c.view(B, N)
 
 
 def subtract_batch(x, rot, trans, ctf_params, ht3, L, coords, fitmask, device):
-    """Return residual real-space images (B,D,D) after focused subtraction."""
+    """Return residual real-space images (B,D,D) after focused subtraction"""
     B, D, _ = x.shape
     Ds = D + 1
-    y = symmetrize_ht(ht2_center(x)).view(B, -1)                   # (B, Ds*Ds)
-    slc = extract_slices(ht3, coords, rot)                        # (B, Ds*Ds)
-    c = compute_ctf_batch(L.freqs2d, ctf_params)                 # (B, Ds*Ds)
-    proj = c * slc                                                # centred-volume projection
+    y = symmetrize_ht(ht2_center(x)).view(B, -1)
+    slc = extract_slices(ht3, coords, rot)
+    c = compute_ctf_batch(L.freqs2d, ctf_params)
+    proj = c * slc
 
-    t = trans.unsqueeze(1)                                        # (B,1,2)
-    yc = L.translate_ht(y, t).view(B, -1)                        # centre the image
-    # signed per-particle least-squares scale over the protein disk
+    t = trans.unsqueeze(1)
+    yc = L.translate_ht(y, t).view(B, -1)
     m = fitmask
     num = (yc[:, m] * proj[:, m]).sum(1)
     den = (proj[:, m] * proj[:, m]).sum(1) + 1e-8
     alpha = (num / den).view(B, 1)
     proj_raw = L.translate_ht((alpha * proj), (-trans).unsqueeze(1)).view(B, -1)
     resid = (y - proj_raw).view(B, Ds, Ds)
-    resid = resid[:, :D, :D].contiguous()                        # de-symmetrise
+    resid = resid[:, :D, :D].contiguous()
     return iht2_center(resid), alpha.view(B)
 
 
-# --------------------------------------------------------------------------- #
-# Main
-# --------------------------------------------------------------------------- #
 def run(args):
     device = torch.device(args.device if args.device else
                           ("cuda" if torch.cuda.is_available() else "cpu"))
     print(f"[dev] {device}")
 
-    # --- volumes -> outside-mask density -> 3D Hartley -------------------- #
     V0, _ = parse_mrc(args.consensus)
     V0 = np.asarray(V0, dtype=np.float32)
     D = V0.shape[-1]
@@ -114,18 +93,17 @@ def run(args):
     if M.shape != V0.shape:
         raise SystemExit(f"mask {M.shape} != consensus {V0.shape}")
     M = np.clip(M, 0.0, 1.0)
-    if args.invert_mask:                      # subtract the mask region instead
+    if args.invert_mask:
         V_out = V0 * M
-    else:                                     # default: subtract OUTSIDE the mask
+    else:
         V_out = V0 * (1.0 - M)
     ht3 = build_ht3(torch.from_numpy(V_out)).to(device)
     print(f"[vol] box {D}, subtracting {'inside' if args.invert_mask else 'outside'} "
           f"mask density (mask covers {(M>0.5).mean()*100:.1f}% of box)")
 
-    # --- lattice / poses / ctf ------------------------------------------- #
     L = Lattice(D + 1, extent=0.5, device=device)
-    coords = L.coords                                            # (Ds^2,3) in [-0.5,0.5]
-    fitmask = L.get_circular_mask(D // 2).to(device)            # protein disk for scale fit
+    coords = L.coords
+    fitmask = L.get_circular_mask(D // 2).to(device)
 
     poses = load_pkl(args.poses)
     if isinstance(poses, tuple):
@@ -140,7 +118,7 @@ def run(args):
     if len(rots_np) != N or len(trans_np) != N:
         raise SystemExit(f"poses ({len(rots_np)}) != particles ({N})")
 
-    ctf_params = ctf_mod.load_ctf_for_training(D, args.ctf)     # (N,8), Apix rescaled
+    ctf_params = ctf_mod.load_ctf_for_training(D, args.ctf)
     ctf_params = np.asarray(ctf_params, dtype=np.float32)
     if len(ctf_params) != N:
         raise SystemExit(f"ctf ({len(ctf_params)}) != particles ({N})")
@@ -151,18 +129,17 @@ def run(args):
         N = len(idx)
         print(f"[lim] processing first {N} particles only")
 
-    # --- output MRC (streamed) ------------------------------------------- #
     header = MRCHeader.make_default_header(nz=N, ny=D, nx=D, dtype=np.float32,
                                            is_vol=False, Apix=float(ctf_params[0, 0]))
     f = open(args.o, "wb")
-    header.write(f)                            # 1024-byte header (+ ext header)
+    header.write(f)
     alphas = []
 
     bs = args.batch_size
     for i in range(0, N, bs):
         j = min(i + bs, N)
         bidx = idx[i:j]
-        x = src.images(bidx).to(device).float()                # (B,D,D)
+        x = src.images(bidx).to(device).float()
         rot = torch.from_numpy(rots_np[bidx]).to(device)
         trans = torch.from_numpy(trans_np[bidx]).to(device)
         cp = torch.from_numpy(ctf_params[bidx]).to(device)
@@ -181,15 +158,11 @@ def run(args):
           "(point PARTICLES at it), then cluster + score as usual.")
 
 
-# --------------------------------------------------------------------------- #
-# Self-test: synthetic volume -> simulate particles -> subtract -> residual
-# --------------------------------------------------------------------------- #
 def self_test(D=64, B=32, seed=0):
     torch.manual_seed(seed)
     np.random.seed(seed)
     dev = torch.device("cpu")
 
-    # synthetic volume: big rigid "core" + small "mobile" blob
     ax = torch.arange(D) - D // 2
     zz, yy, xx = torch.meshgrid(ax, ax, ax, indexing="ij")
 
@@ -198,13 +171,12 @@ def self_test(D=64, B=32, seed=0):
     core = blob(0, 0, 0, 9, 1.0) + blob(0, 8, -6, 6, 0.8)
     mobile = blob(-2, -12, 10, 4, 0.7)
     V = (core + mobile).float()
-    Mmask = (blob(-2, -12, 10, 6, 1.0) > 0.15).float()          # mask around mobile
+    Mmask = (blob(-2, -12, 10, 6, 1.0) > 0.15).float()
 
     L = Lattice(D + 1, extent=0.5, device=dev)
     coords = L.coords
     fitmask = L.get_circular_mask(D // 2)
 
-    # random poses (proper rotations via QR), small shifts
     A = torch.randn(B, 3, 3)
     Q, R = torch.linalg.qr(A)
     Q = Q * torch.sign(torch.diagonal(R, dim1=1, dim2=2)).unsqueeze(1)
@@ -213,32 +185,27 @@ def self_test(D=64, B=32, seed=0):
     rot = Q
     trans = (torch.rand(B, 2) - 0.5) * 4.0
 
-    # synthetic CTF params (Apix, dfu,dfv,dfang,kV,cs,w,ph)
     apix = 3.0
     cp = torch.tensor([[apix, 12000., 12000., 0., 300., 2.7, 0.1, 0.]]).repeat(B, 1)
 
-    # simulate a particle as CTF*projection(full V), centred then un-centred
     ht3_full = build_ht3(V)
     slc = extract_slices(ht3_full, coords, rot)
     c = compute_ctf_batch(L.freqs2d, cp)
     proj = c * slc
     y_raw = L.translate_ht(proj, (-trans).unsqueeze(1)).view(B, (D+1), (D+1))
-    x = iht2_center(y_raw[:, :D, :D].contiguous())              # synthetic real particles
+    x = iht2_center(y_raw[:, :D, :D].contiguous())
 
     def energy(t):
         return (t.view(B, -1) ** 2).sum(1)
 
-    # (1) subtract the WHOLE volume -> residual should ~vanish
     ht3_all = build_ht3(V)
     r_all, a_all = subtract_batch(x, rot, trans, cp, ht3_all, L, coords, fitmask, dev)
     ratio_all = (energy(r_all) / energy(x)).mean().item()
 
-    # (2) subtract only OUTSIDE the mask -> residual keeps the mobile blob
     ht3_out = build_ht3(V * (1 - Mmask))
     r_out, a_out = subtract_batch(x, rot, trans, cp, ht3_out, L, coords, fitmask, dev)
     ratio_out = (energy(r_out) / energy(x)).mean().item()
 
-    # reference: projection of ONLY the mobile density (what (2) should resemble)
     ht3_mob = build_ht3(V * Mmask)
     proj_mob = compute_ctf_batch(L.freqs2d, cp) * extract_slices(ht3_mob, coords, rot)
     ymob = L.translate_ht(proj_mob, (-trans).unsqueeze(1)).view(B, (D+1), (D+1))

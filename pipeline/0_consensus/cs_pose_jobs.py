@@ -1,8 +1,5 @@
-# Run inside `cryosparcm cli` with globals api, NAME, PROJECT. Creates (building, not queued) in a new workspace:
-# import particles + starting map -> homogeneous refinement (params of P7 J399) -> backprojection (P7 J825) -> NU refinement
-# (P7 J647). Job uids -> results_cryodrgn/NAME/nu_consensus/cryosparc_job.json; consensus.sh queues them.
 import json, os
-R = globals().get('RES', '/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn')   # pass 'RES' to override
+R = globals().get('RES', '/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn')
 N = f'{R}/{NAME}/nu_consensus'
 state = f'{N}/cryosparc_job.json'
 if os.path.exists(state):

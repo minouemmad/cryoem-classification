@@ -1,6 +1,4 @@
-"""ChimeraX: render the masked trajectory maps at 35,000 A^3 with a fixed camera, surface coloured by the
-difference from the trajectory mean (blue less, red more density). Env TRAJ = trajectory dir.
-"""
+"""ChimeraX: render the masked trajectory maps at 35,000 A^3 with a fixed camera, surface coloured by the"""
 import json, glob, os
 from chimerax.core.commands import run
 L = os.environ["TRAJ"]; V7 = "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/J4001_gP25_WT/candidate_groups_epoch50/presentation_v7"

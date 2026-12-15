@@ -1,6 +1,4 @@
-"""Figure per trajectory: PC1 histogram with the 20 bin centres above the 20 rendered maps.
-Usage: fig.py DATASET_DIR  -> DATASET_DIR/traj20/figs/traj20_{lat,vol}.png
-"""
+"""Figure per trajectory: PC1 histogram with the 20 bin centres above the 20 rendered maps"""
 import json, sys
 from pathlib import Path
 import numpy as np

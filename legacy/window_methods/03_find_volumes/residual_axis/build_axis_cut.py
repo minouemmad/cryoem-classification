@@ -7,7 +7,7 @@ A = Path("/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/J4001_gP25_
 S = np.load(A / "pc_scan_J4001_rae_nuposes.scores.npy"); Z = np.load(A / "ppca_real8_z.npy"); N = len(S); rank = np.argsort(np.argsort(S[:, 0])) / N
 mid = np.where((rank >= 0.30) & (rank < 0.70))[0]; Zs = (Z[mid, :4] - Z[mid, :4].mean(0)) / Z[mid, :4].std(0)
 g0 = np.load(A / "set_win_resid/groups/leaves_K2_g0.npy"); y = np.isin(mid, g0).astype(int); w = L().fit(Zs, y).coef_[0]; w /= np.linalg.norm(w)
-if (Zs @ w)[y == 1].mean() > (Zs @ w)[y == 0].mean(): w = -w                                   # low u = manual P7-like half
+if (Zs @ w)[y == 1].mean() > (Zs @ w)[y == 0].mean(): w = -w
 rng = np.random.default_rng(5); G = []; I = []
 u = Zs @ w
 for side in ("low", "high"):

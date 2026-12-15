@@ -34,7 +34,7 @@ class FactorPrior(nn.Module):
         return self.s_min + F.softplus(self.raw_s)
 
     def log_prob(self, z: torch.Tensor) -> torch.Tensor:
-        """z B x zdim -> B x zdim per-coordinate log densities."""
+        """z B x zdim -> B x zdim per-coordinate log densities"""
         s = self.sd()
         lp = (-0.5 * ((z[..., None] - self.mean) / s) ** 2 - torch.log(s) - 0.5 * math.log(2 * math.pi)
               + torch.log_softmax(self.logit, -1))
@@ -68,11 +68,11 @@ def loss_function(z_mu, z_logvar, y, ntilts, y_recon, mask, beta, beta_control=N
     tr.STATE["acc"].append(torch.stack([nll, gp]).detach())
     STATE["acc"].append(dc.detach())
     loss = gen_loss + (args.rae_beta * nll + args.rae_lambda * gp + args.decorr * dc) / mask.sum().float()
-    return loss, gen_loss, nll  # cryoDRGN logs the third value as "kld": here -log p(z)
+    return loss, gen_loss, nll
 
 
 def train_batch(*a, **k):
-    out = tr.train_batch(*a, **k)   # main optimiser step (encoder + decoder); prior grads accumulated
+    out = tr.train_batch(*a, **k)
     opt = STATE["opt"]
     opt.step()
     opt.zero_grad(set_to_none=True)
@@ -103,7 +103,7 @@ class FPriorRAE(tr.HetOnlyRAE):
         prior = FactorPrior(self.zdim, args.prior_components, args.prior_smin).to(lattice.coords.device)
         if args.load_prior:
             prior.load_state_dict(torch.load(args.load_prior, weights_only=False)["state"])
-        STATE["prior"] = prior   # kept outside the model: weights.N.pkl stays cryoDRGN-compatible
+        STATE["prior"] = prior
         STATE["opt"] = torch.optim.Adam(prior.parameters(), lr=args.prior_lr)
 
 

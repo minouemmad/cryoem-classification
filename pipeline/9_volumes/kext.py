@@ -10,7 +10,7 @@ L = dict(np.load(D + "MP_model_labels.K10.npz")); assert (L["cell"] == cell).all
 n = np.bincount(cell, minlength=len(A)).astype(float); g = ((A + B) / 2).mean(); A /= g; B /= g; X = (A + B) / 2
 
 
-def kmaps(X, n, K, restarts=20):   # identical to mp_classes.kmaps
+def kmaps(X, n, K, restarts=20):
     best = None; W = n / n.sum()
     for r in range(restarts):
         rs = np.random.default_rng(r); c = [rs.choice(len(X), p=W)]

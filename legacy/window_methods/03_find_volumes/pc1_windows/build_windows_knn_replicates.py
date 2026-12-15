@@ -1,4 +1,4 @@
-"""2026-11-19 stress-test windows (user: the recipe is not ready to freeze; the window size is arbitrary; test reproducibility, variability, interpretability)."""
+"""2026-11-19 stress-test windows (user: the recipe is not ready to freeze; the window size is arbitrary; test reproducibility, variability, interpretability)"""
 import hashlib, json
 from pathlib import Path
 import numpy as np

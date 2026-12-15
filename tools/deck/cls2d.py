@@ -1,5 +1,4 @@
-"""Class averages of a cryoSPARC 2D classification job and the particle count per class.
-Usage: cls2d.py JOBDIR OUT.npz"""
+"""Class averages of a cryoSPARC 2D classification job and the particle count per class"""
 import sys, glob, numpy as np
 J, out = sys.argv[1].rstrip("/"), sys.argv[2]
 mrc = sorted(glob.glob(J + "/*_class_averages.mrc"))[-1]

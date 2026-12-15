@@ -39,7 +39,7 @@ def main():
 
     out = dict(random={}, groups={})
     N = bp.data.N
-    for k in a.random_sizes:  # size -> resolution curve for random subsets
+    for k in a.random_sizes:
         out["random"][k] = [res(np.random.default_rng(100 + r).choice(N, k, replace=False)) for r in range(2)]
         print("random", k, [[(round(x["res"], 2), round(x["band"], 3)) for x in rr] for rr in out["random"][k]], flush=True)
     for spec in a.export:

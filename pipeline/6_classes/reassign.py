@@ -1,11 +1,4 @@
-"""Optional: particle-level reassignment to the class maps with FIXED poses (one 3D-classification-like refinement of the label-free classes).
-Start: the pipeline's K classes (mc/MP_model_labels.npz, K = elbow unless MP_RE_K).  Each iteration:
-  two random folds; K class maps are reconstructed from fold-A particles only and every fold-B particle is scored against each of them (and vice versa),
-  so no particle is ever scored against a map that contains it.  Score = <x_i, c_i P_ik> / ||c_i P_ik|| over the band MP_RE_LO-MP_RE_HI A (FastBP.fit;
-  scale-free in the map).  Maps are low-passed to the band edge so classes of different size are compared at the same resolution.  Hard argmax.
-  Stops when < 1 % of particles change or after MP_RE_IT iterations.
-Writes MP_OUT/reassign/: labels_it<t>.npy, summary.json (sizes, changed fraction, ARI vs start, mean score margin), class_k.mrc (full-res 128 px maps)
-and halfA/B_k.mrc of the final classes.  Null (MP_RE_NULL=1): same procedure on a simulated homogeneous stack with the real poses/CTF/noise."""
+"""Optional: particle-level reassignment to the class maps with FIXED poses (one 3D-classification-like refinement of the label-free classes)"""
 import json, os, sys, time
 from pathlib import Path
 import numpy as np, torch, mrcfile

@@ -1,8 +1,4 @@
-"""NAME_particles.cs -> NAME_particles.star (RELION 3.1, no poses: the homogeneous refinement searches from scratch).
-One optics group per cryoSPARC exposure group; absolute stack paths; (stack name, index) checked unique so poses can be
-matched back after import. With TREE_DIR TAG: one STAR per recon-tree leaf (leaves.npy, cryoDRGN order) instead,
--> TREE_DIR/cryosparc/TAG_leafK.star.
-Usage: write_star.py NAME [TREE_DIR TAG]"""
+"""NAME_particles.cs -> NAME_particles.star (RELION 3.1, no poses: the homogeneous refinement searches from scratch)"""
 import os
 import sys
 from pathlib import Path
@@ -10,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-from registry import R  # noqa: E402
+from registry import R
 
 
 def write_full(name, N):

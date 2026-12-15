@@ -1,6 +1,4 @@
-"""(11-25) Evaluate the J4001 per-domain residual models (label-free fits; heterorefinement labels J1497 used ONLY to score):
-reproducibility (fold-vs-fold subspace cosines), redundancy with the whole-molecule null model (canonical correlations), and how well
-domain coordinates separate P7 / P8 / P6 particles (single-coordinate AUC, 5-fold cross-validated logistic AUC) versus the whole-molecule coordinates."""
+"""(11-25) Evaluate the J4001 per-domain residual models (label-free fits; heterorefinement labels J1497 used ONLY to score):"""
 import os
 import numpy as np
 from sklearn.linear_model import LogisticRegression

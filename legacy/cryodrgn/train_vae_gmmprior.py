@@ -34,7 +34,7 @@ class GMMPrior(nn.Module):
         self.logits = nn.Parameter(torch.zeros(k))
         self.min_logvar = min_logvar
 
-    def log_prob(self, z):                                   # z (N, D) -> (N,)
+    def log_prob(self, z):
         lv = self.logvar.clamp(min=self.min_logvar)
         d = (z[:, None, :] - self.mu[None]) ** 2 / lv.exp()[None]
         comp = -0.5 * (d.sum(-1) + lv.sum(-1)[None] + z.shape[1] * LOG_2PI)
@@ -52,15 +52,15 @@ def prior_kl(z_mu, z_logvar):
     B, D = z_mu.shape
     mu, lv = z_mu.repeat(S, 1), z_logvar.repeat(S, 1)
     z = mu + torch.exp(0.5 * lv) * torch.randn_like(mu)
-    ce = -prior.log_prob(z).view(S, B).mean(0)                 # -E_q log p_GMM
-    ent = 0.5 * D * (1 + LOG_2PI) + 0.5 * z_logvar.sum(1)      # H(q)
+    ce = -prior.log_prob(z).view(S, B).mean(0)
+    ent = 0.5 * D * (1 + LOG_2PI) + 0.5 * z_logvar.sum(1)
     gauss = -0.5 * torch.sum(1 + z_logvar - z_mu.pow(2) - z_logvar.exp(), dim=1)
     STATE["acc"].append(torch.stack([ce.mean(), ent.mean(), gauss.mean()]).detach())
     return (ce - ent).mean()
 
 
 def loss_function(z_mu, z_logvar, y, ntilts, y_recon, mask, beta, beta_control=None, dose_filters=None):
-    """cryoDRGN loss_function with the Gaussian KLD replaced by the mixture-prior KL."""
+    """cryoDRGN loss_function with the Gaussian KLD replaced by the mixture-prior KL"""
     B = y.size(0)
     y = y.view(B, -1)[:, mask]
     if dose_filters is not None:

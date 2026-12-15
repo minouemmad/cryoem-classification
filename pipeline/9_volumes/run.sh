@@ -1,10 +1,4 @@
 #!/bin/bash
-# How many structurally distinct volumes does a method find?  Grow K, keep only maps with new structure, merge what is the same (label-free; kgrow.py).
-# Usage: run.sh DS [KMAX=12]      env METHODS (default "ica gmm"), TAG (default _full: the $MAPS/<DS><TAG> project made by 7_refine/maps)
-#   0. class labels to KMAX for the seed-0 and seed-1 runs (kext.py) + 8 equal-population bins along the main coordinate (ktraj.py, the continuum view)
-#   1. own-pose NU maps for seed-1 K 2-8 and the trajectory bins (7_refine/maps/refine.sh)
-#   2. loop: kgrow.py per method; while a definition says CONTINUE <K>, refine K..K+3 (seed 0, and seed 1 for definition 1) and test again
-#   3. merged classes at K* per definition -> own-pose NU -> collect.   Log: $MAPS/<DS><TAG>/kgrow/run.log ends with KGROWDONE
 source "$(dirname "$(readlink -f "$0")")/../../config/env.sh"; H=$(dirname "$(readlink -f "$0")"); RF=$ROOT/pipeline/7_refine
 DS=$1; KMAX=${2:-12}; MS=${METHODS:-ica gmm}; TAG=${TAG:-_full}; D=$MAPS/$DS$TAG; mkdir -p $D/kgrow; L=$D/kgrow/run.log; exec >> $L 2>&1
 read STACK BOX <<< "$($PY -c "import json;m=json.load(open('$D/seeds/seeds.json'))['_meta'];print(m['stack'],m['box'])")"

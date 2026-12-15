@@ -1,4 +1,4 @@
-"""2026-11-15 (user: drop the hard 60k particle count) - four label-free ways to let the window size vary along the RAE volume-PC1."""
+"""2026-11-15 (user: drop the hard 60k particle count) - four label-free ways to let the window size vary along the RAE volume-PC1"""
 import hashlib, json
 from pathlib import Path
 import numpy as np
@@ -22,19 +22,16 @@ def write(name, K, groups, info, extra):
     json.dump(dict(meta, **extra, windows=[w for w in old if w['K'] != K] + wins), open(f, 'w'), indent=1)
 
 
-# 1 variable width, hard, centred on the rule's pick
 ns = [20000, 30000, 40000, 50000, 80000, 100000]; G = []
 for n in ns:
     st = int(round(CENTRE * N - n / 2)); G.append(order[st:st + n])
 write('set_win_vw', len(ns), G, [dict(n_target=n) for n in ns], dict(kind='hard window, variable n', centre_rank=CENTRE))
 
-# 2 fixed PC1-value width
 w = float(np.quantile(s, 0.30 + 60000 / N) - np.quantile(s, 0.30)); lo, hi = np.quantile(s, [0.01, 0.99])
 starts = np.linspace(lo, hi - w, 10)
 write('set_win_val', 10, [np.where((s >= a) & (s < a + w))[0] for a in starts], [dict(value_start=round(float(a), 4)) for a in starts],
       dict(kind='fixed PC1-value width', value_width=w))
 
-# 3 equal-arc-length partitions of the conditional-mean curve
 B = 200; idx = np.minimum((rank * B).astype(int), B - 1); C = np.array([S[idx == b].mean(0) for b in range(B)])
 k = np.exp(-0.5 * (np.arange(-10, 11) / 3.0) ** 2); k /= k.sum()
 Cs = np.array([np.convolve(np.pad(C[:, d], 10, mode='edge'), k, mode='valid') for d in range(S.shape[1])]).T
@@ -44,7 +41,6 @@ for K in (3, 4):
     write('set_win_arc', K, [np.where((rank >= cuts[i]) & (rank < cuts[i + 1]))[0] for i in range(K)],
           [dict(cut_lo=round(cuts[i], 4), cut_hi=round(min(cuts[i + 1], 1.0), 4)) for i in range(K)], dict(kind='equal arc length partition', bins=B, smooth_sd_bins=3))
 
-# 4 Gaussian soft windows (stochastic subsample)
 sds = [0.05, 0.075, 0.10, 0.13]; rng = np.random.default_rng(0); G = []
 for sd in sds:
     G.append(np.where(rng.random(N) < np.exp(-0.5 * ((rank - CENTRE) / sd) ** 2))[0])

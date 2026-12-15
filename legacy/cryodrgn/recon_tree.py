@@ -37,7 +37,7 @@ def soft_mask(vol, apix, lp=15.0, thr_frac=0.15, dilate_A=6.0, edge_A=6.0):
 
 
 class Axis:
-    """Weighted PC1 (or PC `which`) of centre features via the n_c x n_c Gram matrix; bootstrap in that space."""
+    """Weighted PC1 (or PC `which`) of centre features via the n_c x n_c Gram matrix; bootstrap in that space"""
 
     def __init__(self, F, which=1):
         self.F = F.astype(np.float64)
@@ -51,7 +51,7 @@ class Axis:
         G0 = self.K - a[:, None] - a[None, :] + c
         s = np.sqrt(w)
         G = s[:, None] * G0 * s[None, :]
-        lam, u = eigsh(G, k=self.which, which="LA")             # ascending: [0] is the which-th largest
+        lam, u = eigsh(G, k=self.which, which="LA")
         su = s * u[:, 0]
         return su, float(lam[0]), w, G0
 
@@ -70,7 +70,6 @@ class Axis:
             if (m * w).sum() == 0:
                 continue
             su, lam, wb, _ = self.pc1(w * m)
-            # v0 . vb in centre space: both are (F - 1 mu^T)^T (s u); cross term via K
             mu0, mub = w0 @ self.F, wb @ self.F
             Fa, Fb = self.F.T @ su0 - mu0 * su0.sum(), self.F.T @ su - mub * su.sum()
             cos.append(abs(Fa @ Fb) / (np.linalg.norm(Fa) * np.linalg.norm(Fb)))
@@ -88,15 +87,13 @@ class Curve:
     """
 
     def __init__(self, F, dims, span, iters=15, grid=400, keep=50, start=1):
-        # work in the top `keep` PCs of the centre maps (Gram-matrix SVD): exact distances up to the discarded tail,
-        # and every fit / bootstrap refit is then cheap
         F = F.astype(np.float64)
         Fc = F - F.mean(0)
         lam, U = np.linalg.eigh(Fc @ Fc.T)
         top = np.argsort(lam)[::-1][:keep]
         self.F = U[:, top] * np.sqrt(np.clip(lam[top], 0, None))
         self.dims, self.span, self.iters, self.grid = dims, span, iters, grid
-        self.start = start                      # curve through PCs start..start+dims-1, initialised at PC `start`
+        self.start = start
 
     def _pcs(self, w):
         w = w / w.sum()
@@ -114,7 +111,7 @@ class Curve:
             sd = np.sqrt(w @ (lam - w @ lam) ** 2)
             g = np.linspace(lam.min(), lam.max(), self.grid)
             K = np.exp(-0.5 * ((g[:, None] - lam[None]) / (self.span * sd)) ** 2) * w[None]
-            P = (K @ Y) / K.sum(1, keepdims=True)                    # curve sampled on the grid
+            P = (K @ Y) / K.sum(1, keepdims=True)
             seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
             d2 = ((Y ** 2).sum(1)[:, None] + (P ** 2).sum(1)[None] - 2 * Y @ P.T)
             new = seg[np.argmin(d2, 1)]
@@ -136,7 +133,7 @@ class Curve:
             m = rng.multinomial(n, np.full(n, 1 / n)).astype(float)
             if (m * w).sum() == 0:
                 continue
-            lb, _ = self.fit(w * m + 1e-3 * w)    # every centre keeps a tiny weight so all get a coordinate
+            lb, _ = self.fit(w * m + 1e-3 * w)
             out.append(abs(spearmanr(lam0, lb)[0]))
         return np.array(out)
 
@@ -219,7 +216,7 @@ def main():
         p.error("--axis curve is implemented for --accept gain / cv only")
     a.outdir.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(a.seed)
-    S0 = 1000 * a.seed   # --seed also offsets the half-split / null / control seeds of tests 1, 2, 2' (seed 0 = previous runs)
+    S0 = 1000 * a.seed
 
     meta = json.loads((a.decoded / "sample.json").read_text())
     run = Path(meta["run"])
@@ -235,14 +232,12 @@ def main():
     bp_lo = FastBP(str(a.inputs / "particles.128.mrcs"), str(a.inputs / "poses.pkl"), str(a.inputs / "ctf.pkl"))
     bp_hi = None if a.accept == "cv" else FastBP(str(a.inputs / "particles.256.mrcs"), str(a.inputs / "poses.pkl"), str(a.inputs / "ctf.pkl"))
     if bp_hi is None:
-        bp_hi = bp_lo      # cv: no 256 px maps; leaf resolutions are reported at 128 px
+        bp_hi = bp_lo
     allidx = np.arange(N)
     log("consensus maps for masks")
     m_lo = soft_mask(sum(bp_lo.halves(allidx)), bp_lo.apix)
     m_hi = soft_mask(sum(bp_hi.halves(allidx)), bp_hi.apix)
     if a.gain_mask is not None:
-        # protein-only FSC mask for test 2 (e.g. a molmap of a fitted model on the 256 px consensus grid), so that
-        # micelle / detergent-belt differences cannot make a split look more homogeneous
         gm = mrcfile.read(a.gain_mask).astype(np.float32)
         assert gm.shape == m_hi.shape, (gm.shape, m_hi.shape)
         m_hi = soft_mask(gm, bp_hi.apix, lp=6.0, thr_frac=0.1, dilate_A=3.0, edge_A=6.0)
@@ -261,7 +256,7 @@ def main():
         return cache_lo[key]
 
     def res_hi(idx, seed=0):
-        """(band-mean FSC 10-3 A, 0.143 resolution) of masked half maps at 256 px."""
+        """(band-mean FSC 10-3 A, 0.143 resolution) of masked half maps at 256 px"""
         key = (hash(np.sort(idx).tobytes()), seed)
         if key not in cache_hi:
             h = bp_hi.halves(idx, seed)
@@ -312,7 +307,6 @@ def main():
                 d_null[t].append(bp_lo.fit(test, Hn, pl[test], cv_band) - sc)
                 del Hn
                 if a.cv_rule == "corrected" and t == 0:
-                    # same permuted-label statistic at quarter size: group and consensus maps from half of the fold
                     tq = train[np.random.default_rng(60_000 + S0 + f).random(len(train)) < 0.5]
                     Hq = bp_lo.hvol(tq)
                     scq = bp_lo.fit(test, [Hq], np.zeros(len(test), int), cv_band)
@@ -321,7 +315,7 @@ def main():
                     d_quarter.append(bp_lo.fit(test, Hnq, pl[test], cv_band) - scq)
                     del Hnq
         d_real = np.concatenate(d_real); sc = np.concatenate(s_cons_all); ol = np.concatenate(own_lab)
-        dn = np.stack([np.concatenate(x) for x in d_null])            # (nulls, n_test)
+        dn = np.stack([np.concatenate(x) for x in d_null])
         null_means = dn.mean(1)
         excess = float(d_real.mean() - null_means.mean())
         null_sd = float(null_means.std(ddof=1)) if a.cv_nulls > 1 else 0.0
@@ -360,8 +354,7 @@ def main():
         return excess > need, excess, res
 
     def run_proposals(nid, rows, s, boot_s=None, sidx=None):
-        """1-D k-means proposals along particle scores s (K from --ks, largest first) and the two tests.
-        Returns (accepted (K, thr, side, parts) or None, its mean gain, proposal records)."""
+        """1-D k-means proposals along particle scores s (K from --ks, largest first) and the two tests"""
         rec = dict(proposals=[])
         accepted, best_gain = None, None
         rec["proposals"] = []
@@ -429,7 +422,6 @@ def main():
                     log(nid, "K", K, "incremental stop; keeping K", accepted[0] if accepted else None)
                     break
                 continue
-            # prefer-split: not measurably less homogeneous than random, and a bootstrap-stable partition
             need = -max(a.gain_tol, a.gain_tol_sd * noise)
             aris = np.array([adjusted_rand_score(side[sidx], np.searchsorted(kmeans1d(sb, K), sb)) for sb in boot_s])
             ari = float(np.median(aris))
@@ -440,7 +432,7 @@ def main():
                                                        else "partition not bootstrap-stable"))
             log(nid, "K", K, "mean gain", round(mean_gain, 4), "floor", round(need, 4), "stab ARI", round(ari, 3))
             rec["proposals"].append(prop)
-            if passed:                               # K runs largest first: the first pass is the largest K
+            if passed:
                 accepted, best_gain = (K, thr, side, parts), mean_gain
                 break
         return accepted, best_gain, rec["proposals"]
@@ -457,8 +449,6 @@ def main():
         elif len(rows) < 2 * a.min_n or len(cidx) < 2 * a.min_centres:
             reason = "below computational floor"
         if reason is None and a.axis_candidates:
-            # several straight PCs per node: each must pass the bootstrap gate, then gets the full proposals; the axis
-            # and K with the largest accepted mean gain win
             w = np.bincount(nearest[rows], minlength=len(C))[cidx] + 1.0
             sub = Axis(F[cidx]) if len(cidx) < len(C) else Axis(F)
             rec["candidates"], best = [], None
@@ -490,8 +480,6 @@ def main():
         elif reason is None:
             w = np.bincount(nearest[rows], minlength=len(C))[cidx] + 1.0
             if a.axis == "latent":
-                # latent-space axis (2026-11-07): PC1 of the node particles' z (unweighted PCA); particle score = projection
-                # on it; bootstrap = PC1 of resampled particles (20k subsample per draw)
                 zr = z[rows]
                 lmu = zr.mean(0)
                 lev, lvec = np.linalg.eigh(np.cov((zr - lmu).T))
@@ -523,15 +511,14 @@ def main():
             if a.axis == "pc1":
                 cproj = (F[cidx] - mu) @ v
             if a.axis == "latent":
-                s = (z[rows] - lmu) @ lv                 # particle scores directly on the latent axis
-                cproj = (C[cidx] - lmu) @ lv             # centres (latent k-means centres) only follow their side
+                s = (z[rows] - lmu) @ lv
+                cproj = (C[cidx] - lmu) @ lv
             else:
                 k, err = choose_k(C[cidx], cproj)
                 rec.update(score_k=k, score_k_loo_mse={str(kk): e for kk, e in err.items()})
                 idx = NearestNeighbors(n_neighbors=k).fit(C[cidx]).kneighbors(z[rows], return_distance=False)
                 s = cproj[idx].mean(1)
             if a.accept == "prefer-split":
-                # test 3 inputs: bootstrap-resampled centres -> axis, centre projections and particle scores
                 from sklearn.metrics import adjusted_rand_score
                 sidx = rng.choice(len(rows), min(a.stab_n, len(rows)), replace=False)
                 boot_s = []
@@ -564,7 +551,6 @@ def main():
             queue.append((nid + str(j), q, cidx[cside == j], depth + 1))
         (a.outdir / "nodes.json").write_text(json.dumps(nodes, indent=1))
 
-    # evaluation only
     cs = np.load(a.particles_cs)
     _, names, cls = load_class_set(a.class_set, cs["uid"])
     from sklearn.metrics import adjusted_mutual_info_score

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# RAE (same recipe as J4001 base RAE: z10, 1024x3 enc/dec, beta 0.1, lambda 0.00243, seed 30112, 50 ep, 128 px, NU poses) for...
-# train_dataset_lane.sh GPU DS...   DS = J399|J2708|J207.
-# train -> decode 2,000 -> label-free volume-PC scores.
 SCR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 R=/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn; RV=$R/J4001_gP25_WT/method_rank/rv; PY=/home/mae2183/miniconda3/envs/cryodrgn/bin/python; SC=$SCR/lib; GPU=$1; shift
 log() { echo "$(date '+%m-%d %H:%M') [GPU $GPU] $*" >> $RV/train_ds_$GPU.log; }

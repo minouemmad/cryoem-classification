@@ -35,13 +35,7 @@ class RawKDecoder(FTPositionalDecoder):
 
 
 class StochPEDecoder(FTPositionalDecoder):
-    """gaussian-PE decoder with stochasticity in the encoding during training only.
-      resample : B ~ N(0, sigma^2) redrawn at every forward pass (truly stochastic PE); eval uses self.rand_freqs
-                 (one fixed draw) -- see EnsembleDec for the draw-averaged prediction.
-      reparam  : B = mu + exp(log_s) * eps, eps ~ N(0, I); mu and log_s learned, no KL; eval uses mu.
-      kjitter  : k -> k + N(0, jit^2) (in lattice units) before the fixed PE; eval uses k.
-      ipe      : fixed PE, features scaled by exp(-1/2 (D2 tau |b_j|)^2) = E[feature] under k-jitter of std tau; tau fixed
-                 (= jit) or learned (log_tau). Deterministic, same in train and eval."""
+    """gaussian-PE decoder with stochasticity in the encoding during training only"""
 
     def __init__(self, zdim, D, mode, ref_freqs, sigma=0.5, s0=0.05, jit=0.5 / 128, learn_tau=False):
         super().__init__(3 + zdim, D, 3, 1024, torch.nn.ReLU, enc_type="gaussian", feat_sigma=sigma)
@@ -118,7 +112,7 @@ def make_decoder(kind, zdim, D, ref_freqs, seed):
 
 def slices(dec, coords, rot, z):
     """pre-CTF slice values on the masked lattice: B x Npix"""
-    x = coords @ rot  # B x N x 3
+    x = coords @ rot
     zz = z[:, None, :].expand(-1, x.shape[1], -1)
     return dec(torch.cat([x, zz], -1)).view(x.shape[0], -1)
 
@@ -204,7 +198,7 @@ def evaluate(ctx, decs, idx, bs=128):
 
 @torch.no_grad()
 def examples(ctx, decs, ids):
-    """real-space projections (pre-CTF) and data images for a few particles."""
+    """real-space projections (pre-CTF) and data images for a few particles"""
     tf = torch.backends.cuda.matmul.allow_tf32
     torch.backends.cuda.matmul.allow_tf32 = False
     D = ctx.D
@@ -252,7 +246,6 @@ def main():
     ref_freqs = ctx.R0.decoder.rand_freqs.data.detach().cpu().clone()
     res = dict(args=vars(a), zero_shot={}, retrained={})
 
-    # ---- Test 2a: zero-shot PE swaps in the trained R0 decoder ----
     if not a.skip_zero_shot:
         zero_shot(a, ctx, res, held, ex_ids, ref_freqs, dev)
     retrain(a, ctx, res, held, train, ex_ids, ref_freqs, dev)
@@ -285,16 +278,15 @@ def zero_shot(a, ctx, res, held, ex_ids, ref_freqs, dev):
 
 
 def retrain(a, ctx, res, held, train, ex_ids, ref_freqs, dev):
-    # ---- Test 1 / 2b / control: retrain decoders with z fixed ----
     decs ={k: make_decoder(k, ctx.z.shape[1], ctx.D, ref_freqs, seed=2024).to(dev) for k in a.kinds}
-    def groups(d):  # reparam: the learned PE spread log_s gets lr 1e-2 so it is free to grow or collapse
+    def groups(d):
         ls = [p for n, p in d.named_parameters() if n in ("log_s", "log_tau")]
         rest = [p for n, p in d.named_parameters() if n not in ("log_s", "log_tau")]
         return [{"params": rest}] + ([{"params": ls, "lr": 1e-2}] if ls else [])
 
     opts = {k: torch.optim.Adam(groups(d), lr=1e-4) for k, d in decs.items()}
     curve = {k: [] for k in decs}
-    torch.backends.cuda.matmul.allow_tf32 = True  # training steps only (all variants alike); eval is fp32
+    torch.backends.cuda.matmul.allow_tf32 = True
     step, ep, t0 = 0, 0, time.time()
     while step < a.steps:
         for mb in loader(ctx, train, 64, True, seed=ep):

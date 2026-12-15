@@ -1,6 +1,4 @@
-"""64 px feature mask from decoded centres: mean |volume|, 0.90 quantile, cosine dilation 6 / 6 A.
-Usage: make_mask.py DECODED_DIR OUT.mrc
-"""
+"""64 px feature mask from decoded centres: mean |volume|, 0.90 quantile, cosine dilation 6 / 6 A"""
 import json
 import os
 import sys
@@ -9,9 +7,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from cryo_utils import read_volume  # noqa: E402
-from cryodrgn.masking import cosine_dilation_mask  # noqa: E402
-from cryodrgn.mrcfile import write_mrc  # noqa: E402
+from cryo_utils import read_volume
+from cryodrgn.masking import cosine_dilation_mask
+from cryodrgn.mrcfile import write_mrc
 
 d, out = Path(sys.argv[1]), sys.argv[2]
 m = json.load(open(d / "sample.json"))

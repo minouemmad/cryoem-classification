@@ -1,4 +1,4 @@
-"""Align, fit and voxel-score the maps of the cryoSPARC chains in project P17."""
+"""Align, fit and voxel-score the maps of the cryoSPARC chains in project P17"""
 import glob, json, os, subprocess, sys
 from pathlib import Path
 import numpy as np, mrcfile
@@ -13,7 +13,7 @@ P17D = "/data/hCFTR/mae2183/cs_projects/CS-j4001-rae-window-centre-scan-plateau-
 REFS = {"consensus": "J1049", "best_P6": "J2973", "best_P7": "J2974", "best_P8": "J2975", "rnd50k_g0": "J1704", "rnd50k_g1": "J1707"}
 METHODS = {}
 for f in sorted(AS.glob("cryosparc_jobs_kcP17_*.json")):
-    if "j4624" in f.name: continue                                   # J4624 chains are scored separately (other dataset)
+    if "j4624" in f.name: continue
     tag = f.stem.replace("cryosparc_jobs_", "")
     for k, v in json.load(open(f)).items():
         if not isinstance(v, dict) or not v.get("nu"):

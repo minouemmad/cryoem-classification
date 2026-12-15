@@ -1,6 +1,4 @@
-"""Pose-based 2D averages, for display when the original 2D jobs are unreadable: cluster the consensus viewing directions,
-then for the most populated directions undo each particle's shift and in-plane angle, phase-flip with its CTF and average.
-Usage: avg2d.py STACK POSES CTF OUT.npz [NCLS=40] [NPER=800]"""
+"""Pose-based 2D averages, for display when the original 2D jobs are unreadable: cluster the consensus viewing directions,"""
 import sys, pickle, numpy as np, mrcfile, torch
 from scipy.ndimage import rotate, shift
 from sklearn.cluster import KMeans

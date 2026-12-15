@@ -1,8 +1,4 @@
-"""First pass: sharpen the main coordinate with the residual coefficients.
-PC1 (volume-PC scores) -> 24 equal-count bins (half maps) -> end maps e_lo / e_hi = mean of the 2 end bins of each side ->
-MP_NC_SH (200) k-means cells in standardised (PC1, z_1..z_8) back-projected -> t_c = projection of each cell map on the e_lo -> e_hi line ->
-weighted least squares t ~ 1 + PC1 + z fitted on half A (scored on half B) and vice versa -> s = mean of the two fits for every particle.
-Env: MP_OUT MP_SCORES MP_Z MP_ENV64 MP_STACK MP_POSES MP_CTF [MP_LP MP_GRID]  -> MP_OUT/e2e_s.npy, e2e_sharpen.json, unmix_{pc1,s}_eq*.npz"""
+"""First pass: sharpen the main coordinate with the residual coefficients"""
 import json, os, sys
 from pathlib import Path
 import numpy as np

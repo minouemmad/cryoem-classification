@@ -1,10 +1,4 @@
-"""Classes in the multi-coordinate space of the search.  MP_NC_CL (300) k-means cells in the weighted coordinates S * wt are back-projected
-as half maps; the cells are grouped into K = 1..10 classes by n-weighted k-means on the CELL MAPS (k-means++, 20 restarts).  Per K:
-  within  reproducible within-class variance  sum_k sum_{c in k} n_c <A_c - Abar_k, B_c - Bbar_k>  (/ total)  -> elbow
-  cv      half-map cross-validation (classes fitted on A maps scored on B maps and vice versa)
-  min_offblend  smallest reproducible own component <own_A, own_B> over the classes (/ the K=2 class difference)  -> off-blend halving rule
-Usage: MP_OUT MP_ENV64 MP_STACK MP_POSES MP_CTF [MP_AP64 MP_NC_CL MP_KEEP MP_LP MP_GRID] classes.py
--> MP_OUT/mc/: MP_model_cells.npz (cell, A, B), MP_model_labels.npz (cell, K1..K10: class of each cell), MP.json"""
+"""Classes in the multi-coordinate space of the search.  MP_NC_CL (300) k-means cells in the weighted coordinates S * wt are back-projected"""
 import json, os, sys
 from pathlib import Path
 import numpy as np
@@ -16,7 +10,7 @@ from maps import cropper, group_halves
 E = os.environ; MO = E["MP_OUT"] + "/"; O = MO + "mc/"; os.makedirs(O, exist_ok=True); KM = 10; NC = int(E.get("MP_NC_CL", "300")); cf = O + "MP_model_cells.npz"
 d = MO + "iter2/"; S = np.load(d + ("S_final.npy" if os.path.exists(d + "S_final.npy") else "S_current.npy")).astype(np.float64)
 wt = np.load(d + "wt_current.npy") if os.path.exists(d + "wt_current.npy") else np.ones(1); S, wt = S[:, :len(wt)], wt[: S.shape[1]]
-KEEP = int(E.get("MP_KEEP", "0"))                     # keep only the first KEEP coordinates (main + seed-reproducible rounds)
+KEEP = int(E.get("MP_KEEP", "0"))
 if KEEP: S, wt = S[:, :KEEP], wt[:KEEP]
 if os.path.exists(cf):
     z = np.load(cf); cell, A, B = z["cell"], z["A"].astype(np.float64), z["B"].astype(np.float64)

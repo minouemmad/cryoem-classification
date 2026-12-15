@@ -71,7 +71,6 @@ def grid(s, ds, items, bb, y0=1.55, y1=7.3):
         else: ih = ch - caph
         tb = text(s, x, y + ih, cw, caph, cap, 10 if ncol > 4 else 11, align=PP_ALIGN.CENTER, color=DARK); tb.text_frame.paragraphs[0].runs[0].font.bold = True
 
-# ---- title + summary ----
 s = prs.slides.add_slide(blank); text(s, 0.8, 2.4, W - 1.6, 1.2, notes.get("title", "Label-free classes: consensus-pose maps"), 38, True)
 text(s, 0.8, 3.7, W - 1.6, 1.0, notes.get("subtitle", ""), 18, color=GREY); text(s, 0.8, 6.6, W - 1.6, 0.4, notes.get("date", ""), 12, color=GREY)
 for sl in notes.get("slides", []):
@@ -83,7 +82,6 @@ for sl in notes.get("slides", []):
     if sl.get("table"): table(s, 0.6, sl.get("table_y", y), W - 1.2, sl["table"], sl.get("colw", [1] * len(sl["table"][0])), sl.get("tsize", 12), sl.get("rowh", 0.34))
     if sl.get("foot"): text(s, 0.6, 6.75, W - 1.2, 0.6, sl["foot"], 11, color=GREY)
 
-# ---- per dataset ----
 over = [["Dataset", "Stack", "Consensus NU", "Label-free classes (K 3–5)", "Heteroref classes, same route", "Best match per heteroref class (same-route cc)"]]
 pages = []
 for ds, title, stack, het, hn in DSS:
@@ -102,7 +100,6 @@ s = prs.slides.add_slide(blank); head(s, "All datasets: one route for every clas
 table(s, 0.45, 1.75, W - 0.9, over, [1.6, 1.0, 0.8, 1.3, 2.2, 2.6], 11, 0.55)
 text(s, 0.45, 6.5, W - 0.9, 0.8, notes.get("overview_foot", ""), 11, color=GREY)
 for ds, title, stack, het, hn, res, rec, bb in pages:
-    # table slide
     s = prs.slides.add_slide(blank); head(s, title + " — all classes", f"{stack}; consensus NU {fmt(res['nu_all']['fsc']['masked'])} Å. NBD1 = NBD1/TMD density relative to the consensus map. 'Nearest heteroref' = correlation of (map − consensus) with the heteroref class maps made by the same route (evaluation only).")
     rows = [["Set", "Class", "Particles", "FSC (Å)", "NBD1", "Nearest heteroref (cc)", "cryoSPARC job"]]
     for sk, st in SETS + [(het, "Heteroref classes")]:

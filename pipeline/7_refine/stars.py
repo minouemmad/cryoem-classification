@@ -1,15 +1,11 @@
-"""One STAR per class for cryoSPARC (import without poses -> ab initio -> NU), rewritten to the local 128 px stack (row order of the consensus
-STAR = cryoDRGN particle order; optics pixel size scaled by box / 128).
-RUN = a pipeline run (classes of pipe/<DS>/<RUN>/mc at each K)  |  'hetero' = the heterorefinement classes (config/heteroref.json), refined by
-the same route as the reference for the comparison.
-Usage: stars.py DS RUN K [K ...]   -> $SETS_DIR/<DS>/<RUN>_K<K>/{labels.npy, set.json, cryosparc/<DS>_<RUN>_K<K>_<g#|C##>.star}"""
+"""One STAR per class for cryoSPARC (import without poses -> ab initio -> NU), rewritten to the local 128 px stack (row order of the consensus"""
 import glob, json, os, re, sys
 from pathlib import Path
 import numpy as np, mrcfile
 
 ROOT = Path(__file__).resolve().parents[2]; RES, WORK = Path(os.environ["RES"]), Path(os.environ["WORK"])
 ds, run, Ks = sys.argv[1], sys.argv[2], [int(k) for k in sys.argv[3:]]; base = ds.rstrip("c"); cfg = json.load(open(ROOT / "config/heteroref.json"))[base]; W = RES / cfg["dir"]
-if run == "hetero":   # class membership by uid, in stack order
+if run == "hetero":
     u = np.load(W / cfg["poses_cs"])["uid"]; pos = {x: i for i, x in enumerate(u)}; files = sorted(glob.glob(str(W / cfg["classes"])))
     hl = -np.ones(len(u), np.int64); NAMES = []
     for k, f in enumerate(files):

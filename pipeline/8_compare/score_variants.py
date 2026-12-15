@@ -1,13 +1,4 @@
-"""Score every start variant against the heteroref classes (comparison only) and its own seed replicate.
-For each dataset, method and K = 2..8 (own-pose NU class maps nu_<m>_K<K>_g<i> in $MAPS/<DS>_full/cs/collect.json; cc from cc_all.py):
-  V_cov  = sum_h f_h max_c cc(c,h)    every heteroref state found (weighted by heteroref class size f_h)
-  V_prec = sum_c q_c max_h cc(c,h)    every class map heteroref-like (weighted by class size q_c)
-  S      = sum_h min(p_h, f_h)        size agreement on the heteroref partition; p_h = summed size of the classes whose closest map is h
-  S_rev  = sum_c min(r_c, q_c)        the same on our partition (heteroref classes assigned to their closest class); (S + S_rev) / 2 penalises over-splitting
-  R      = ARI of particle labels, start_<m> vs start_<m>_s1
-variant_table.json: per method, means over datasets of [(V_cov + V_prec) / 2, S, R] over K = 2..8 ("all") and at the
-chosen K = elbow of start_ica in every dataset ("elbow"), so all methods are compared at the same K.
-Usage: score_variants.py  -> $MAPS/variant_scores.json, $MAPS/variant_table.json"""
+"""Score every start variant against the heteroref classes (comparison only) and its own seed replicate"""
 import json, os, numpy as np
 from sklearn.metrics import adjusted_rand_score as ari
 WORK = os.environ["WORK"]; MAPS = os.environ.get("MAPS", WORK + "/purify")

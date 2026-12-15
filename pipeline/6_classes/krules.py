@@ -1,10 +1,4 @@
-"""Label-free K rules for every variant and seed (no heteroref input), collected for comparison.
-  elbow     knee of the half-map within-class variance (classes.py; chosen rule)
-  offblend  largest K before the weakest class's own component halves (classes.py)
-  cvmin     minimum of the half-map cross-validated error (classes.py)
-  K_rep     classes reproduced by the independent seed (repro.py -> variant_gate.json)
-  phys      states distinct beyond thermal motion per K (10_physics/domfit.py; calB = calibrated kT, g1 = kT scale 1)
-Usage: krules.py DS [DS ...]  -> $WORK/select/krules.json"""
+"""Label-free K rules for every variant and seed (no heteroref input), collected for comparison"""
 import json, os, sys
 WORK = os.environ["WORK"]; MAPS = os.environ.get("MAPS", WORK + "/purify"); SD = os.environ.get("SETS_DIR", WORK + "/od")
 METH = ["free", "vq", "diffmap", "mlp", "ica", "gmm", "umap"]; RULES = {"elbow": "elbow", "offblend": "offblend_halving", "cvmin": "cv_min"}

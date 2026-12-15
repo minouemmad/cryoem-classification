@@ -1,10 +1,9 @@
-"""CryoBench Ribosembly (https://zenodo.org/records/12528292, unzipped) -> pipeline inputs: one stack in ground-truth order scaled to unit std,
-poses, CTF and the true state of every particle (used for scoring only).   Usage: prepare.py CRYOBENCH/Ribosembly OUTDIR"""
+"""CryoBench Ribosembly (https://zenodo.org/records/12528292, unzipped) -> pipeline inputs: one stack in ground-truth order scaled to unit std,"""
 import glob, os, pickle, shutil, sys
 import numpy as np, mrcfile
 
 src, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True)
-files = sorted(glob.glob(src + "/images/*.mrcs")); head = [np.fromfile(f, np.int32, count=24) for f in files]      # headers lack a machine stamp
+files = sorted(glob.glob(src + "/images/*.mrcs")); head = [np.fromfile(f, np.int32, count=24) for f in files]
 n = [int(h[2]) for h in head]
 stacks = [np.memmap(f, np.float32, "r", offset=1024 + int(h[23]), shape=(int(h[2]), 128, 128)) for f, h in zip(files, head)]
 sample = np.concatenate([a[::200].ravel() for a in stacks]); mu, sd = float(sample.mean()), float(sample.std())

@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""(11-25) Deck of every ab initio + NU class map of the label-free classes for the five starting axes (no-cryoDRGN, codebook, MLP curve, diffusion map, latent).
-Input: DATA/compare_<DS>.json + DATA/renders/solid_<DS>_*.png (hudson model_pipeline/od/cmp).  Output: OUT.pptx and, with --preview, OUT_preview/slide_NNN.png
-(approximate renders of the same layout, for checking).  Usage: build_deck.py DATA OUT.pptx [--preview]"""
+"""(11-25) Deck of every ab initio + NU class map of the label-free classes for the five starting axes (no-cryoDRGN, codebook, MLP curve, diffusion map, latent)"""
 import json, os, sys, time
 from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
@@ -20,7 +18,7 @@ STARTS = [("start_free", "No-cryoDRGN start", "PC1 of the unconditioned residual
 BASE = {"J4001": "rae_base_control", "J207": "rae_base", "J2708": "rae_base", "J399": "rae_base"}
 W, H = 13.333, 7.5; DARK = (0x1F, 0x2A, 0x37); GREY = (0x6B, 0x72, 0x80); TEAL = (0x0F, 0x76, 0x6E); RED = (0xB4, 0x3C, 0x3C); LIGHT = (0xF3, 0xF4, 0xF6)
 CROP = os.path.join(os.path.dirname(os.path.abspath(OUT)), ".deck_crops"); os.makedirs(CROP, exist_ok=True)
-import re; slug = lambda t: re.sub(r"[^A-Za-z0-9]+", "_", t).strip("_")   # same as od_compare.py
+import re; slug = lambda t: re.sub(r"[^A-Za-z0-9]+", "_", t).strip("_")
 
 def crop(png):
     out = os.path.join(CROP, os.path.basename(png))
@@ -28,7 +26,6 @@ def crop(png):
     im = Image.open(png).convert("RGB"); g = im.convert("L").point(lambda v: 255 if v < 245 else 0); bb = g.getbbox() or (0, 0, im.width, im.height)
     m = 12; bb = (max(0, bb[0] - m), max(0, bb[1] - m), min(im.width, bb[2] + m), min(im.height, bb[3] + m)); im.crop(bb).save(out); return out
 
-# ---- layout model: list of slides, each a list of items (kind, x, y, w, h, payload); rendered to pptx and to a preview
 slides = []
 def text(s, x, y, w, h, t, size=14, color=DARK, bold=False, align="l"): s.append(("text", x, y, w, h, dict(t=t, size=size, color=color, bold=bold, align=align)))
 def image(s, x, y, w, h, png):
@@ -41,7 +38,6 @@ def title(s, t, sub=None):
 data = {ds: json.load(open(f"{DATA}/compare_{ds}.json")) for ds in DSS if os.path.exists(f"{DATA}/compare_{ds}.json")}
 def render(ds, name): f = f"{DATA}/renders/solid_{ds}_{slug(name)}.png"; return crop(f) if os.path.exists(f) else None
 
-# title + methods
 s = []; title(s, "Label-Free Classes from Five Starting Axes", f"Every class map after ab initio + NU · {', '.join(DSS)} · {time.strftime('%Y-%m-%d')}")
 y = 1.7
 for run, lab, desc in STARTS:
@@ -56,7 +52,6 @@ for ds, (Ks, dlab) in DSS.items():
     if ds not in data: continue
     d = data[ds]; rows = d["rows"]; sets = d["sets"]
     het = [r for r in rows if r["run"] == "hetero"]
-    # dataset summary: reference maps + table of mean matched cc
     s = []; title(s, f"{dlab}", "Heterorefinement classes (reference) and mean matched cc of each refined set")
     n = len(het); cw = min(2.2, (W - 1.0) / max(n, 1))
     for i, r in enumerate(het):
@@ -66,14 +61,13 @@ for ds, (Ks, dlab) in DSS.items():
     cols = list(Ks); x0, y0 = 0.5, 3.65; c0 = 2.9; cwt = min(1.0, (W - 1.0 - c0) / len(cols)); rh = 0.42
     rect(s, x0, y0, c0 + cwt * len(cols), rh, LIGHT); text(s, x0 + 0.08, y0 + 0.07, c0, rh, "start  \\  K", 12, GREY, True)
     for j, K in enumerate(cols): text(s, x0 + c0 + j * cwt, y0 + 0.07, cwt, rh, str(K), 12, GREY, True, "c")
-    tab = ([(BASE[ds], "Base run (decoded volume PC1)")] if any(f"{BASE[ds]} K{K}" in sets for K in cols) else []) + [(r, l) for r, l, _ in STARTS]   # base row only when its sets are in this compare
+    tab = ([(BASE[ds], "Base run (decoded volume PC1)")] if any(f"{BASE[ds]} K{K}" in sets for K in cols) else []) + [(r, l) for r, l, _ in STARTS]
     for i, (run, lab) in enumerate(tab):
         yy = y0 + (i + 1) * rh; text(s, x0 + 0.08, yy + 0.07, c0, rh, lab, 12, DARK, run != BASE[ds])
         for j, K in enumerate(cols):
             v = sets.get(f"{run} K{K}"); t = f"{v['mean_match_cc']:.2f}" if v else "–"
             text(s, x0 + c0 + j * cwt, yy + 0.07, cwt, rh, t, 12, (TEAL if v and v["mean_match_cc"] >= 0.5 else DARK) if v else GREY, False, "c")
     slides.append(s)
-    # one slide per start x K: all class maps
     for run, lab, _ in STARTS:
         for K in Ks:
             v = sets.get(f"{run} K{K}"); maps = sorted([r for r in rows if r["run"] == run and r["K"] == K], key=lambda r: r["k"])
@@ -81,14 +75,12 @@ for ds, (Ks, dlab) in DSS.items():
                            if v else "not refined yet")
             near = sorted({m['closest'] for m in maps}); sub += (f" · nearest by distance: {', '.join(near)}" if maps else "")
             title(s, f"{ds} · {lab} · K = {K}", sub)
-            # reference strip
             rw = min(1.15, 6.0 / max(len(het), 1))
             text(s, 0.5, 1.38, 2.0, 0.3, "heterorefinement", 11, GREY)
             for i, r in enumerate(het):
                 p = render(ds, r["name"]); x = 2.3 + i * rw
                 if p: image(s, x, 1.25, rw - 0.08, 0.95, p)
                 text(s, x, 2.18, rw - 0.08, 0.25, r["name"].replace("class ", ""), 10, GREY, False, "c")
-            # class maps: one row up to 5, two rows above
             per = K if K <= 5 else (K + 1) // 2; nrow = 1 if K <= 5 else 2; top = 2.65; areah = H - top - 0.25; cellw = min(2.45, (W - 1.0) / per); cellh = areah / nrow
             x00 = (W - per * cellw) / 2; match = dict(zip(v["match"], v["match_cc"])) if v else {}; mt = v["match"] if v else {}
             for k in range(K):
@@ -106,7 +98,6 @@ for ds, (Ks, dlab) in DSS.items():
                     cl = r["closest"]; text(s, x, yy + imh + 0.54, cellw, 0.28, f"nearest {cl}  d² {r['d2'][cl]:.2f}", 10, TEAL if cl == "P7" else GREY, cl == "P7", "c")
             slides.append(s)
 
-# ---- pptx
 prs = Presentation(); prs.slide_width, prs.slide_height = Inches(W), Inches(H); blank = prs.slide_layouts[6]
 for s in slides:
     sl = prs.slides.add_slide(blank)
@@ -121,7 +112,6 @@ for s in slides:
             run = para.add_run(); run.text = p["t"]; run.font.size = Pt(p["size"]); run.font.bold = p["bold"]; run.font.color.rgb = RGBColor(*p["color"]); run.font.name = "Calibri"
 prs.save(OUT); print("slides", len(slides), "->", OUT)
 
-# ---- approximate preview (same geometry)
 if PREV:
     PD = OUT[:-5] + "_preview"; os.makedirs(PD, exist_ok=True); dpi = 96
     def font(sz, b):

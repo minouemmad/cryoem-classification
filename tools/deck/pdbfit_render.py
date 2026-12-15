@@ -1,6 +1,4 @@
-"""PDB model fitted into each consensus map (placement from 1_envelope/fit_pdb.py), domains coloured, long axis vertical.
-  python pdbfit_render.py prep           -> $OUT/<DS>_fit.pdb, <DS>_cons64.mrc, place.json
-  chimerax --nogui --offscreen --script pdbfit_render.py   -> $OUT/<DS>_fit.png (model + map), <DS>_model.png"""
+"""PDB model fitted into each consensus map (placement from 1_envelope/fit_pdb.py), domains coloured, long axis vertical"""
 import json, os, re, sys
 import numpy as np
 WORK = os.environ.get("WORK", ""); O = os.environ.get("OUT", "/tmp/fit") + "/"; PDB = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "../../reference/pdb/")
@@ -18,7 +16,7 @@ if sys.argv[-1] == "prep":
         xyz = np.array([[float(l[30:38]), float(l[38:46]), float(l[46:54])] for l in L]) @ T[:, :3].T + T[:, 3]
         if hand: xyz[:, 2] = 63 * A - xyz[:, 2]
         res = np.array([int(l[22:26]) for l in L]); cen = xyz.mean(0); ax = np.linalg.svd(xyz - cen)[2]
-        up = ax[0] * -np.sign((xyz[((res >= 381) & (res <= 645)) | (res >= 1173)].mean(0) - cen) @ ax[0])   # NBDs down
+        up = ax[0] * -np.sign((xyz[((res >= 381) & (res <= 645)) | (res >= 1173)].mean(0) - cen) @ ax[0])
         r2 = ax[1] - up * (ax[1] @ up); r2 /= np.linalg.norm(r2)
         with open(f"{O}{DS}_fit.pdb", "w") as f: f.writelines(f"{l[:30]}{p[0]:8.3f}{p[1]:8.3f}{p[2]:8.3f}{l[54:]}" for l, p in zip(L, xyz))
         with mrcfile.new(f"{O}{DS}_cons64.mrc", overwrite=True) as m: m.set_data(np.load(E + "consensus64.npy").astype(np.float32)); m.voxel_size = A

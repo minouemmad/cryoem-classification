@@ -1,7 +1,4 @@
-"""(11-25) Envelope test 2.  As env_test.py (heterorefinement classes reconstructed with consensus poses, class - consensus in two half sets, E = sum(dA*dB)), but:
-half maps saved (od/envtest/<DS>_halves.npz) so later checks need no reconstruction; envelopes compared: 6MSM (current), 5UAK, union 6MSM+5UAK, consensus;
-signal OUTSIDE the union envelope split along the membrane axis (fitted 6MSM, TMD -> NBD) into extracellular / membrane belt / cytoplasmic.  The belt is the slab
-where the consensus envelope extends beyond the union envelope (slices with > 50 % of the peak excess), i.e. the micelle; all label-free (consensus + PDB only)."""
+"""(11-25) Envelope test 2.  As env_test.py (heterorefinement classes reconstructed with consensus poses, class - consensus in two half sets, E = sum(dA*dB)), but:"""
 import json, os, sys, numpy as np, mrcfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../lib" if "pipeline" in __file__ else "../lib"))
 from fastbp import FastBP, lowpass
@@ -22,7 +19,7 @@ for ds, K in (("J2708", 4), ("J399", 9)):
     g = np.indices((64, 64, 64)); sph = ((g - 32) ** 2).sum(0) < (0.45 * 64) ** 2
     envs = {k: np.load(E + f"{ds}/env64_{v}.npy").astype(bool) for k, v in (("6msm", "pdb"), ("5uak", "5uak"), ("union", "union"))}; envs["consensus"] = np.load(E + f"{ds}/env64.npy").astype(bool)
     ax = json.load(open(E + f"{ds}/axis.json")); a = np.array(ax["axis"]); c = np.array(ax["tmd_centre"])
-    t = (g[2] - c[0]) * a[0] + (g[1] - c[1]) * a[1] + (g[0] - c[2]) * a[2]            # voxel (z,y,x) arrays; axis in (x,y,z)
+    t = (g[2] - c[0]) * a[0] + (g[1] - c[1]) * a[1] + (g[0] - c[2]) * a[2]
     ex = envs["consensus"] & ~envs["union"]; tb = np.round(t).astype(int); prof = {int(s): int((ex & (tb == s)).sum()) for s in range(int(tb[sph].min()), int(tb[sph].max()) + 1)}
     pk = max(prof, key=prof.get); lo = hi = pk
     while prof.get(lo - 1, 0) > 0.5 * prof[pk]: lo -= 1

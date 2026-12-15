@@ -1,14 +1,10 @@
-"""Homogeneous synthetic stack for a dataset (null for the VAE + recon-tree groups; recipe of J4001_gP25_WT/sim_homog).
-FastBP.simulate on RES/NAME/inputs: image_i = a_i * CTF_i * slice(consensus, pose_i) + Gaussian noise with the per-shell residual
-spectrum (same poses, CTFs, scales, noise level as the data, no heterogeneity). Real-space images, centred (poses.pkl gets zero
-translations), sign chosen so cryoDRGN's --invert-data default reads back the same Hartley image. -> RES/NAME/sim_homog/inputs
-Usage: make_sim_stack.py NAME [SEED]"""
+"""Homogeneous synthetic stack for a dataset (null for the VAE + recon-tree groups; recipe of J4001_gP25_WT/sim_homog)"""
 import os, pickle, sys
 import numpy as np, torch, mrcfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../lib")); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fastbp import FastBP  # noqa: E402
-from cryodrgn import fft  # noqa: E402
-from registry import R  # noqa: E402
+from fastbp import FastBP
+from cryodrgn import fft
+from registry import R
 name = sys.argv[1]; seed = int(sys.argv[2]) if len(sys.argv) > 2 else 20261106
 I = f"{R}/{name}/inputs"; O = f"{R}/{name}/sim_homog/inputs"; os.makedirs(O, exist_ok=True)
 bp = FastBP(f"{I}/particles.128.mrcs", f"{I}/poses.pkl", f"{I}/ctf.pkl"); N, D = bp.data.N, bp.D

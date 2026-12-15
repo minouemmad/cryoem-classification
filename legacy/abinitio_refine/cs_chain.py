@@ -1,6 +1,3 @@
-# Run inside `cryosparcm cli` (see submit.sh). Per STAR: import particles (no poses) -> ab initio (1 class) -> NU refinement, parameters copied
-# from reference jobs REF_AB / REF_NU of REF_PROJ.  Imports are queued; ab initio / NU stay 'building' until feeder_tick.py enqueues them.
-# Globals: api, PROJ, WS, HOST, GPU, REF_PROJ, REF_AB, REF_NU, STARS, STATE, TITLE, DATASET.   STATE (json) maps STAR name -> job uids.
 import json, os
 st = json.load(open(STATE)) if os.path.exists(STATE) else {}
 ref = lambda p, j: {k: v for k, v in api.jobs.find_one(p, j).model_dump()['spec']['params'].items() if v is not None and k not in ('random_seed', 'random_seed_default')}

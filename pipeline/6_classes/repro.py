@@ -1,10 +1,4 @@
-"""Seed reproducibility of the classes and of the search rounds: the reference run pipe/<DS>/<REF> against every finished pipe/<DS>/<SEEDS>*
-(independently trained models, same data).
- classes (K = 2..8): class maps (cell half maps, n-weighted, minus the mean) Hungarian-matched to the reference by cc;
-          reproducible = matched cc >= 0.8 in most seeds;  distinct = own (off-blend) component cross-run cc >= 0.5.
-          K_rep = largest K with all classes reproducible;  K_distinct = largest K with all classes reproducible and distinct.
- rounds:  for each reference round, best |cc| of its mode map with the seed's mode maps (median over seeds); keep rounds while >= 0.75.
-Usage: repro.py DS [REF=rae_base] [SEEDS=rae_s]   -> $WORK/select/repro_<DS>.json"""
+"""Seed reproducibility of the classes and of the search rounds: the reference run pipe/<DS>/<REF> against every finished pipe/<DS>/<SEEDS>*"""
 import glob, json, os, sys
 from pathlib import Path
 import numpy as np

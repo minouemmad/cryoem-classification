@@ -1,6 +1,4 @@
-"""(11-25) label-free class chains (import -> ab initio -> NU) on a cryoSPARC v4.x instance (ganges) through `cryosparcm cli` (keyword calls, ~4 s each).
-Usage: remote_v4.py create STATE TITLE STAR [STAR ...]  |  remote_v4.py status STATE [STATE ...]  (prints one JSON line)
-Params = hudson P17 J451 / J452 (refp.json), SSD cache off (ganges /scr NVMe is dead), minus parameters this version lacks; import without `sign` (v4 rejects -1)."""
+"""(11-25) label-free class chains (import -> ab initio -> NU) on a cryoSPARC v4.x instance (ganges) through `cryosparcm cli` (keyword calls, ~4 s each)"""
 import json, os, subprocess, sys
 CS = "/data/emsoft/cryosparc/cryosparc_master/bin/cryosparcm"; UID = "6a1b333604003f5fc2988042"; CONT = "/data/mae2183_cs/od_cs"
 H = os.path.dirname(os.path.abspath(__file__)); REF = json.load(open(H + "/refp.json"))

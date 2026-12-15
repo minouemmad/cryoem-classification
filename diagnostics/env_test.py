@@ -1,7 +1,4 @@
-"""(11-25) Envelope test for the wide-V heterorefinement classes (J2708 C09, J399 C11): reconstruct every heterorefinement class from its own particles with the CONSENSUS
-poses (what the pipeline uses), full 64^3 box, 10 A.  Per class: difference from the consensus (particle-weighted mean of the classes) in two independent half sets;
-signal energy E = sum(dA*dB) (noise-unbiased) inside vs outside the PDB envelope (pipeline rows J2708 / J399) and the consensus envelope (rows J2708c / J399c),
-within a sphere of radius 0.45 box; half-set reproducibility corr(dA, dB) inside / outside.  Writes od/envtest/<DS>_<class>_{map,diff}.mrc + envtest.json."""
+"""(11-25) Envelope test for the wide-V heterorefinement classes (J2708 C09, J399 C11): reconstruct every heterorefinement class from its own particles with the CONSENSUS"""
 import json, os, sys, numpy as np, mrcfile
 from scipy.ndimage import binary_dilation
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../lib" if "pipeline" in __file__ else "../lib"))

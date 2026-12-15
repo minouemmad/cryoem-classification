@@ -1,7 +1,4 @@
-"""(11-25) Why is there no P7 map among the J4001 start-axis classes?  (evaluation only: heterorefinement maps / labels are used to score, never to build anything)
-A. maps (10 A fits from od_compare, J4001 protein mask): raw corr of the reference maps, P7 as a blend of P8/P6, d2 to P7 (|x-P7|^2/|P8-P6|^2) of every class map + consensus.
-B. particles (J1497 heterorefinement: class 06/07/08 = P6/P7/P8, joined by uid to the consensus .cs = stack order): where P7 particles go in each K set,
-   and how well each start / search coordinate separates P7 particles from the rest (AUC)."""
+"""(11-25) Why is there no P7 map among the J4001 start-axis classes?  (evaluation only: heterorefinement maps / labels are used to score, never to build anything)"""
 import os
 import glob, json, numpy as np, mrcfile
 from sklearn.metrics import roc_auc_score
@@ -21,7 +18,6 @@ for r in d["rows"]:
 allv = sorted(v for l in best.values() for v in l)
 print("   closest class maps to P7 (d2, name, n, cc_diff P7, closest ref):"); [print("     %.3f %-24s %6d %5.2f %s" % v) for v in allv[:8]]
 print("   per start best d2 to P7:", {k: round(min(l)[0], 3) for k, l in best.items()}, "| maps whose closest ref is P7:", sum(v[4] == "P7" for v in allv), "of", len(allv))
-# B. particles
 import sys; sys.path.insert(0, "/home/mae2183/miniconda3/envs/cryodrgn/lib/python3.10/site-packages")
 uid = np.load(R + "data/J4001_gP25_WT/homoref_J4001/cryosparc_P25_J4001_ctf_particles.cs")["uid"]; pos = {u: i for i, u in enumerate(uid)}
 lab = np.full(len(uid), -1)

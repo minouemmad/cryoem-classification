@@ -38,14 +38,14 @@ SIGMA0_SQ = -math.expm1(2 * log_mean_coeff(T_EPS))
 
 
 def t_of_lambda(lam):
-    """Invert log SNR for the linear VP schedule."""
+    """Invert log SNR for the linear VP schedule"""
     lm = -0.5 * F.softplus(-lam)
     d = BETA_MAX - BETA_MIN
     return (-0.5 * BETA_MIN + torch.sqrt(0.25 * BETA_MIN ** 2 - d * lm)) / (0.5 * d)
 
 
 def prior_kl(z_mu, z_logvar):
-    """Per-particle Monte Carlo KL(q || p_SGM) with K (lambda, eps, z0) draws, batch mean."""
+    """Per-particle Monte Carlo KL(q || p_SGM) with K (lambda, eps, z0) draws, batch mean"""
     prior, K = STATE["prior"], STATE["args"].prior_samples
     B, D = z_mu.shape
     mu, lv = z_mu.repeat(K, 1), z_logvar.repeat(K, 1)
@@ -64,7 +64,7 @@ def prior_kl(z_mu, z_logvar):
 
 def loss_function(z_mu, z_logvar, y, ntilts, y_recon, mask, beta, beta_control=None,
                   dose_filters=None):
-    """cryoDRGN loss_function with the Gaussian KLD replaced by the SGM-prior KL."""
+    """cryoDRGN loss_function with the Gaussian KLD replaced by the SGM-prior KL"""
     B = y.size(0)
     y = y.view(B, -1)[:, mask]
     if dose_filters is not None:
@@ -129,7 +129,7 @@ def save_checkpoint(model, optim, epoch, z_mu, z_logvar, out_weights, out_z):
         pickle.dump(z_mu, f)
         pickle.dump(z_logvar, f)
     args = STATE["args"]
-    tag = os.path.basename(out_weights)[len("weights"):-len(".pkl")]  # ".N" or ""
+    tag = os.path.basename(out_weights)[len("weights"):-len(".pkl")]
     torch.save(dict(ema=ema, model=prior, dim=z_mu.shape[1], width=args.prior_width,
                     blocks=args.prior_blocks, mix=True, mean=np.zeros(z_mu.shape[1]), scale=1.0,
                     run=os.path.abspath(args.outdir), epoch=epoch),

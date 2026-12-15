@@ -1,5 +1,4 @@
-"""Report for the RESIDUAL-AXIS SPLIT stress test (P17 chains: cryosparc_jobs_kcP17_d1_residseed.json = ab initio seed repeats of J2375 / J2378; d2_resid2 = set_win_rs2: other starting windows, split-aga
-Usage: report_residual_split.py -> rs_report.json / rs_report_1120.log"""
+"""Report for the RESIDUAL-AXIS SPLIT stress test (P17 chains: cryosparc_jobs_kcP17_d1_residseed.json = ab initio seed repeats of J2375 / J2378; d2_resid2 = set_win_rs2: other starting windows, split-aga"""
 import json, os, subprocess, sys
 from pathlib import Path
 import numpy as np, mrcfile

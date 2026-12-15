@@ -1,11 +1,4 @@
-"""Label-free class-number scan, K = 2..8, for one pipeline run (no heterorefinement input).  Per K:
-  gain     relative drop of the within-class map variance from K-1 to K;  own = smallest own (off-blend) share (MP.json min_offblend)
-  sh_min   smallest split-half cc of a class map (A-half vs B-half cell maps, class minus mean)
-  own_sh   smallest split-half cc of a class's own component;  minfrac = smallest class / all particles
-  seeds    (select/repro_<DS>.json, when seed runs exist) classes reproduced / distinct across seeds
-  pass     sh_min >= 0.9, own_sh >= 0.5 (K > 2), minfrac >= 0.04, and all classes distinct across seeds when seeds exist
-Candidates to refine = every passing K + the elbow + (largest passing K + 1) as a boundary check.
-Usage: kselect.py DS [RUN=rae_base]   -> $WORK/select/kselect_<DS>.json"""
+"""Label-free class-number scan, K = 2..8, for one pipeline run (no heterorefinement input).  Per K:"""
 import json, os, sys
 from pathlib import Path
 import numpy as np

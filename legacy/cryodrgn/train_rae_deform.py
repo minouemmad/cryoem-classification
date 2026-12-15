@@ -21,14 +21,14 @@ from cryodrgn import fft
 from cryodrgn.lattice import Lattice
 from cryodrgn.models import Decoder
 
-AMP_SCALE = 10.0   # parameter scalings = per-parameter learning-rate multipliers under Adam
+AMP_SCALE = 10.0
 DOM_SCALE = 100.0
-ROT_SCALE = 0.1    # rad per unit network output
-T_SCALE = 2.0      # px per unit network output
+ROT_SCALE = 0.1
+T_SCALE = 2.0
 
 
 def rotvec_to_matrix(v: torch.Tensor) -> torch.Tensor:
-    """Axis-angle (...,3) -> rotation matrices (...,3,3), Rodrigues, stable near 0."""
+    """Axis-angle (...,3) -> rotation matrices (...,3,3), Rodrigues, stable near 0"""
     th2 = (v * v).sum(-1, keepdim=True)
     th = torch.sqrt(th2 + 1e-12)
     a = torch.where(th2 < 1e-8, 1 - th2 / 6, torch.sin(th) / th)
@@ -41,7 +41,7 @@ def rotvec_to_matrix(v: torch.Tensor) -> torch.Tensor:
 
 
 def _slice_chunk(x, pos, amp):
-    """x B x P x 3 (cycles/px), pos B x n x 3 (px), amp n -> (sum a cos, sum a sin), B x P."""
+    """x B x P x 3 (cycles/px), pos B x n x 3 (px), amp n -> (sum a cos, sum a sin), B x P"""
     th = (2 * math.pi) * torch.bmm(x, pos.transpose(1, 2))
     return torch.cos(th) @ amp, torch.sin(th) @ amp
 
@@ -66,7 +66,6 @@ class GaussDeformDecoder(Decoder):
         nn.init.zeros_(last.bias)
         self.net = nn.Sequential(*mods, last)
 
-    # -- geometry
     def weights(self) -> torch.Tensor:
         return torch.softmax(DOM_SCALE * self.dom, -1)
 
@@ -76,9 +75,9 @@ class GaussDeformDecoder(Decoder):
 
     def positions(self, z: torch.Tensor) -> torch.Tensor:
         w = self.weights()
-        c = (w.T @ self.r0) / w.sum(0)[:, None]                       # K x 3 pivots
-        R, t = self.motions(z)                                        # B K 3 3, B K 3
-        rel = self.r0[None] - c[:, None]                              # K N 3
+        c = (w.T @ self.r0) / w.sum(0)[:, None]
+        R, t = self.motions(z)
+        rel = self.r0[None] - c[:, None]
         moved = torch.einsum("bkij,knj->bkni", R, rel) + (c[None] + t)[:, :, None]
         return torch.einsum("nk,bkni->bni", w, moved)
 
@@ -86,9 +85,8 @@ class GaussDeformDecoder(Decoder):
         w = self.weights()
         return ((w[:, None, :] - w[self.knn]) ** 2).sum(-1).mean()
 
-    # -- Fourier slice
     def ft(self, x: torch.Tensor, pos: torch.Tensor):
-        """x B x P x 3, pos B x N x 3 -> Re, Im of the template FT at x (B x P)."""
+        """x B x P x 3, pos B x N x 3 -> Re, Im of the template FT at x (B x P)"""
         amp = torch.exp(AMP_SCALE * self.loga)
         C = torch.zeros(x.shape[:2], device=x.device)
         S = torch.zeros_like(C)
@@ -113,7 +111,6 @@ class GaussDeformDecoder(Decoder):
         return out[0] if squeeze else out
 
     def forward(self, lattice: torch.Tensor) -> torch.Tensor:
-        # identical to cryoDRGN FTPositionalDecoder.forward: evaluate the top half, mirror the rest
         c = lattice.shape[-2] // 2
         cc = c + 1 if lattice.shape[-2] % 2 == 1 else c
         image = torch.empty(lattice.shape[:-1], device=lattice.device)
@@ -138,7 +135,6 @@ class GaussDeformDecoder(Decoder):
         return fft.ihtn_center(vol_f[:-1, :-1, :-1])
 
 
-# ---------------------------------------------------------------------------- init
 def cmd_init(a):
     import mrcfile
     import yaml
@@ -153,7 +149,6 @@ def cmd_init(a):
     M = mrcfile.read(a.map).astype(np.float32)
     n = M.shape[0]
     assert n == Dl - 1
-    # target in training units: eval_volume inverts y -> ihtn_center(y * norm1 + norm0)
     Hm = fft.htn_center(torch.tensor(M, device=dev))
     rt = fft.ihtn_center(Hm)
     print("ht round trip max err", float((rt - torch.tensor(M, device=dev)).abs().max()))
@@ -165,7 +160,6 @@ def cmd_init(a):
     inball = allx.pow(2).sum(1) <= 0.25
     allx, ally = allx[inball], ally[inball]
 
-    # convention probe: a single Gaussian at known (x,y,z) px through eval_volume
     probe = dict(centres=np.array([[10.0, 20.0, 30.0]]), log_amp=np.zeros(1), log_sigma=0.0,
                  domain_logits=np.zeros((1, 1)), knn=np.zeros((1, 1)))
     for sign in (1.0, -1.0):
@@ -173,8 +167,6 @@ def cmd_init(a):
         v = dec.eval_volume(lat.coords, Dl, 0.5, [0.0, 1.0]).cpu().numpy()
         idx = np.unravel_index(np.argmax(v), v.shape)
         print(f"probe sign {sign:+.0f}: peak at array index {idx} (centre {n // 2})")
-    # mapping found: array[iz, iy, ix] <-> r = (ix, iy, iz) - n/2 for the sign whose peak is at
-    # (n/2+30, n/2+20, n/2+10); chosen below, asserted
     sign = None
     for s in (1.0, -1.0):
         dec = GaussDeformDecoder(0, Dl, probe, 1, sign=s).to(dev).eval()
@@ -184,7 +176,6 @@ def cmd_init(a):
     assert sign is not None, "no sign reproduces the expected (z,y,x) peak; check conventions"
     print("using sign", sign)
 
-    # centres: density-weighted k-means of voxels above threshold
     thr = a.thr_sd * M.std()
     iz, iy, ix = np.nonzero(M > thr)
     pts = np.stack([ix, iy, iz], 1).astype(np.float32) - n // 2
@@ -195,9 +186,7 @@ def cmd_init(a):
     tmpl = dict(centres=C, log_amp=np.zeros(a.n), log_sigma=math.log(a.sigma),
                 domain_logits=np.zeros((a.n, 1)), knn=np.zeros((a.n, 1)))
     dec = GaussDeformDecoder(0, Dl, tmpl, 1, sign=sign).to(dev)
-    # optimise centres, amplitudes, width against the template's Fourier coefficients
     opt = torch.optim.Adam([dict(params=[dec.r0], lr=0.02), dict(params=[dec.loga, dec.logs], lr=0.01)])
-    # sensible starting amplitude: least squares scale
     sel = torch.randperm(len(allx), device=dev)[:20000]
     with torch.no_grad():
         re, im = dec.ft(allx[sel][None], dec.r0[None])
@@ -234,7 +223,6 @@ def cmd_init(a):
     print("saved", a.out)
 
 
-# ---------------------------------------------------------------------------- train
 def cmd_train(argv):
     sys.argv = [sys.argv[0]] + argv
     import cryodrgn.commands.train_vae as tv
@@ -295,7 +283,6 @@ def cmd_train(argv):
     tv.main(args)
 
 
-# ---------------------------------------------------------------------------- decode
 def load_model(run, epoch, device):
     import yaml
     cfg = yaml.safe_load(open(os.path.join(run, "config.yaml")))

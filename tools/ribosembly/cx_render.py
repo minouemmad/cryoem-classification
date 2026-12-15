@@ -1,4 +1,4 @@
-"""ChimeraX: one view for all maps in env D; each class map is contoured to the enclosed volume of the true map of the same state."""
+"""ChimeraX: one view for all maps in env D; each class map is contoured to the enclosed volume of the true map of the same state"""
 import os
 import numpy as np
 from chimerax.core.commands import run

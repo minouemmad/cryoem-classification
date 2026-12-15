@@ -1,4 +1,4 @@
-"""ChimeraX: place cryoSPARC NU maps (last-iteration map and half maps) in a common reference frame."""
+"""ChimeraX: place cryoSPARC NU maps (last-iteration map and half maps) in a common reference frame"""
 import json, glob, os, re
 from chimerax.core.commands import run
 S = json.load(open(os.environ["SPEC"])); L = S["out"]; os.makedirs(L, exist_ok=True)
@@ -26,7 +26,7 @@ for name, (pdir, job) in S["maps"].items():
     for hand in ("same", "mirror"):
         m = opn(pre + ".mrc", hand)
         g = run(session, f"volume gaussian #{m.id_string} sDev 3")
-        run(session, f"volume #{g.id_string} encloseVolume 250000 step 2")   # fit on every 2nd voxel (map is 3 A-smoothed)
+        run(session, f"volume #{g.id_string} encloseVolume 250000 step 2")
         fits = run(session, f"fitmap #{g.id_string} inMap #{ref_lp.id_string} metric correlation search 60 placement sr radius 15 clusterAngle 6 clusterShift 3 logFits none")
         b = max(fits, key=lambda x: x.correlation()); b.place_models(session)
         cc = float(b.correlation())

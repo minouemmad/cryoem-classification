@@ -1,14 +1,4 @@
 #!/bin/bash
-# Final class maps for one dataset.  ONE consensus NU refinement of all particles (CTF refined) on the chosen stack; every class keeps the consensus
-# particles (Particle Sets intersect) and is refined in one or both ways:
-#   own   : own-pose NU refinement per class from the consensus NU map (local pose search, CTF fixed)   -> collect.json keys nu_<SET>_g<k>
-#   recon : homogeneous reconstruction at the consensus poses (no pose search)                          -> collect.json keys recon_<SET>_g<k>
-# Usage: refine.sh DS TAG STACK BOX own|recon|both "NAME LABELS.npy [NAME LABELS.npy ...]"
-#   STACK / BOX: particle stack (use the largest readable one, e.g. 256 or 320 px) and its box; TAG names the working dir $MAPS/<DS><TAG> (e.g. _full).
-#   LABELS: stack-index class vectors (7_refine/stars.py writes them for pipeline runs; < 0 = in no class).  Classes under 500 particles are skipped.
-#   The set free_K2 ($SETS_DIR/<DS>/start_free_K2) must exist: its two STARs cover every particle and give the STAR template.
-# Waits for the cryoSPARC jobs, then collect.py -> $MAPS/<DS><TAG>/cs/collect.json (map, half maps, GSFSC, particles, NBD1/TMD).
-# Every call writes the same cs/state.json: run one refine.sh per dataset at a time.
 source "$(dirname "$(readlink -f "$0")")/../../../config/env.sh"; H=$(dirname "$(readlink -f "$0")")
 DS=$1; TAG=$2; STACK=$3; BOX=$4; MODE=$5; SETS=$6; D=$MAPS/$DS$TAG; mkdir -p $D
 case $MODE in own) R=False; N=True;; recon) R=True; N=False;; both) R=True; N=True;; *) echo "MODE must be own, recon or both"; exit 1;; esac

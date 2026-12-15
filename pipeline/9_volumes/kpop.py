@@ -1,10 +1,4 @@
-"""How many separate particle POPULATIONS (not just distinguishable averages)?  Label-free: no heteroref map or label is read.
-Coordinates = the run's own weighted multi-coordinate space (iter2 S_final * weights, as used for the classes).  For K = 2..KMAX (labels from mc/MP_model_labels.npz):
-  neighbouring class pairs = Delaunay-like adjacency: pairs whose centroid midpoint is closer to those two centroids than to any other centroid;
-  for each pair, the particles of both classes projected on the line joining their centroids; Hartigan's dip test of unimodality
-  (subsample NSUB per pair, fixed seed) at alpha = 0.05 / number of pairs tested at that K.
-  Not bimodal -> one population (merge); populations = connected components.  Report the count per K; it should level off.
-Usage: kpop.py DS RUN [KMAX]   -> pipe/<DS>/<RUN>/mc/kpop.json"""
+"""How many separate particle POPULATIONS (not just distinguishable averages)?  Label-free: no heteroref map or label is read"""
 import os, json, sys, numpy as np, diptest
 DS, RUN = sys.argv[1], sys.argv[2]; KMAX = int(sys.argv[3]) if len(sys.argv) > 3 else 20; ALPHA, NSUB = 0.05, 20000
 B = os.environ.get("WORK", "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/model_pipeline") + "/"; MAPS = os.environ.get("MAPS", B + "purify") + "/"; SD = os.environ.get("SETS_DIR", B + "od") + "/"; O = f"{B}pipe/{DS}/{RUN}/"

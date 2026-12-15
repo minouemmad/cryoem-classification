@@ -1,5 +1,3 @@
-# ChimeraX: fit each CFTR model (reference/pdb) into consensus.mrc of the current dir, both hands; prints MODEL / HAND / CORR / transforms.
-#   vshape = D1557_fitT.pdb (inward-facing, NBDs apart; best for J4001 / J4624);  6msm = human CFTR E1371Q, ATP-bound NBD dimer (best for J207 / J2708 / J399).
 import os
 from chimerax.core.commands import run
 P = os.environ["ROOT"] + "/reference/pdb/"; AP = float(open("apix.txt").read())

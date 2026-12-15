@@ -1,6 +1,3 @@
-# Run inside `cryosparcm cli` with globals api, PROJECT, STARS (leaf STAR paths), STATE (json path), TITLE.
-# Per recon-tree leaf: import particles -> ab initio, 1 class (params of P7 J637) -> NU refinement (P7 J647), created in a
-# new workspace (building, not queued). Job uids -> STATE; leaf_chain.sh queues them.
 import json, os
 if os.path.exists(STATE):
     RESULT = 'exists: ' + open(STATE).read()

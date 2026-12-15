@@ -1,6 +1,4 @@
-"""(11-26) Per-domain density in every refined J4001 map (compare frame).  Domain masks from the fitted model D1557_fitT.pdb (atoms within 4 A, residue ranges
-TMD1 1-380, NBD1 381-645, R 646-839, TMD2 840-1172, NBD2 1173-1480).  Each map: 10 A lowpass, linear fit to the consensus over the envelope (as od_compare), then
-domain occupancy = mean(map in domain) / mean(consensus in domain).  Refs (P8/P7/P6) are scored identically, EVALUATION ONLY.  Out: od/nbd_density.json"""
+"""(11-26) Per-domain density in every refined J4001 map (compare frame).  Domain masks from the fitted model D1557_fitT.pdb (atoms within 4 A, residue ranges"""
 import os
 import json, sys, numpy as np, mrcfile
 from scipy.ndimage import distance_transform_edt
@@ -14,7 +12,7 @@ xyz, res, ch = [], [], set()
 for l in open(V7 + "models/D1557_fitT.pdb"):
     if l.startswith(("ATOM", "HETATM")) and l[21] == "A": xyz.append([float(l[30:38]), float(l[38:46]), float(l[46:54])]); res.append(int(l[22:26])); ch.add(l[21])
 xyz = np.array(xyz); res = np.array(res); print("chains", sorted(ch), "res", res.min(), res.max(), "map", sh, ap, org)
-ijk = np.round((xyz - org) / ap).astype(int)[:, ::-1]                      # z,y,x index order
+ijk = np.round((xyz - org) / ap).astype(int)[:, ::-1]
 lab = np.zeros(sh, np.int8); near = np.full(sh, np.inf)
 for n, (dn, (a, b)) in enumerate(DOM.items(), 1):
     seed = np.ones(sh, bool); s = ijk[(res >= a) & (res <= b)]; s = s[(s >= 0).all(1) & (s < sh[0]).all(1)]

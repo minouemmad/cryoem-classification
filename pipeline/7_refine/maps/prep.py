@@ -8,7 +8,6 @@ DS, TAG, STACK, BOX = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]); s
 B = os.environ.get("WORK", "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/model_pipeline") + "/"; MAPS = os.environ.get("MAPS", B + "purify") + "/"; SD = os.environ.get("SETS_DIR", B + "od") + "/"; O = f"{MAPS}{DS}{TAG}/seeds/"; os.makedirs(O, exist_ok=True)
 row = [l.split() for l in open(os.environ.get("DATASETS", B + "datasets.tsv")) if l.split() and l.split()[0] == DS][0]; S128, POSES, CTF = row[1:4]; ap64 = float(row[6]); ps128 = ap64 / 2; psize = ps128 * 128 / BOX
 kept = np.load(STACK + ".kept.npy") if os.path.exists(STACK + ".kept.npy") else None; okf = np.load(STACK + ".ok.npy") if os.path.exists(STACK + ".ok.npy") else None
-# rows of every particle from a 2-class STAR set (covers the whole stack); image name = idx@path
 src = sorted(glob.glob(f"{SD}{DS}/start_free_K2/cryosparc/*_g[01].star")); assert len(src) == 2, src
 head, rows = [], {}
 for g, f in enumerate(src):
@@ -16,7 +15,7 @@ for g, f in enumerate(src):
         if "@" in l: rows[int(l.split("@")[0].split()[-1]) - 1] = l
         elif g == 0: head.append(l)
 N = len(rows); print(DS, "particles", N, "stack", STACK, "box", BOX, "psize %.4f" % psize, flush=True)
-def fix_head(t):   # optics rows: voltage psize cs amp group box dim name
+def fix_head(t):
     return re.sub(r"^(\d+\.\d+ )(\d+\.\d+)( \S+ \S+ \d+ )(\d+)( 2 \S+)[ \t]*$", lambda m: f"{m.group(1)}{psize:.6f}{m.group(3)}{BOX}{m.group(5)}", t, flags=re.M)
 head = fix_head("\n".join(head)).rstrip("\n"); assert f" {BOX} 2 " in head, head[:600]
 new = np.arange(N) if kept is None else np.full(N, -1)

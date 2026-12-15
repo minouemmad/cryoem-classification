@@ -1,4 +1,4 @@
-"""Shared map helpers: back-projected (half) maps at a fixed resolution inside the protein envelope, and class-map algebra."""
+"""Shared map helpers: back-projected (half) maps at a fixed resolution inside the protein envelope, and class-map algebra"""
 import os
 import numpy as np
 from fastbp import lowpass
@@ -10,8 +10,7 @@ def up2(m):
 
 
 def cropper(env64, apix64):
-    """crop(v): 128^3 back-projection -> voxels inside the envelope, low-passed to MP_LP A (default 10),
-    on the 64^3 grid (Fourier crop, default) or the full 128^3 grid (MP_GRID=128)."""
+    """crop(v): 128^3 back-projection -> voxels inside the envelope, low-passed to MP_LP A (default 10),"""
     lp, grid, env = float(os.environ.get("MP_LP", "10")), int(os.environ.get("MP_GRID", "64")), env64.astype(bool)
     if grid == 128:
         env = up2(env)

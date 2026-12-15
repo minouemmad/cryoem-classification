@@ -1,6 +1,4 @@
-"""ChimeraX: fit the mean decoded map onto the J1497 class-8 reference (both hands), apply that one placement to
-every trajectory map and resample onto the reference grid -> $TRAJ/aligned/ (+ fit.json).
-"""
+"""ChimeraX: fit the mean decoded map onto the J1497 class-8 reference (both hands), apply that one placement to"""
 import json, glob, os
 from chimerax.core.commands import run
 L = os.environ["TRAJ"]

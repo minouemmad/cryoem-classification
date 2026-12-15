@@ -1,8 +1,4 @@
-"""ChimeraX: render difference maps (mapdiff.py) as red (+) / blue (-) surfaces over a transparent reference,
-one shared threshold and camera for every panel.
-Env SPEC = json {"camera", "camera_level", "turn", "zoom", "thr", "outdir", "panels": [{"name", "ref", "ref_level", "diff"}]}
-Run: chimerax --nogui --offscreen --exit --script cx_render_mapdiff.py
-"""
+"""ChimeraX: render difference maps (mapdiff.py) as red (+) / blue (-) surfaces over a transparent reference,"""
 import json, os
 from chimerax.core.commands import run
 S = json.load(open(os.environ["SPEC"]))
@@ -20,7 +16,7 @@ for p in S["panels"]:
         run(session, f"volume #{r.id_string} level {p['ref_level']} step 1 color #b8bcc2 transparency 0.75")
     if p.get("diff"):
         d = run(session, f"open {p['diff']}")[0]; ids.append(d.id_string)
-        n = run(session, f"volume scale #{d.id_string} factor -1"); ids.append(n.id_string)       # negative side as its own map
+        n = run(session, f"volume scale #{d.id_string} factor -1"); ids.append(n.id_string)
         run(session, f"volume #{d.id_string} show style surface level {t} color #d0362f step 1")
         run(session, f"volume #{n.id_string} style surface level {t} color #2f6fd0 step 1")
         run(session, f"surface dust #{d.id_string},{n.id_string} size {S.get('dust', 8)}")

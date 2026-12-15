@@ -1,41 +1,36 @@
-"""(2026-11-25) Alternative starting axes for the fully conditioned pipeline (replace decode + volume-PC scores; only column 0 of pc.scores.npy is used downstream).
-  rand OUT            -> OUT/start/rand.scores.npy  random column (fixed seed): makes the first residual model unconditioned (bins = consensus)
-  latent MODELDIR EP OUT -> OUT/pc.scores.npy = PCA of the encoder latents z.EP.pkl (no decoder; conditional RAE: free part only)
-  free OUT            -> OUT/pc.scores.npy = PCA of the unconditioned residual-model coordinates OUT/start/ppca_null_z.npy (no cryoDRGN at all; 3DVA-like)
-  ica | gmm | umap | randdir OUT -> non-eigen starts on z0: FastICA most-bimodal component | Dirichlet-process GMM log-odds | UMAP 1-D | random axis (control)
-  vq | diffmap | mlp OUT -> non-network starts on the same z0: codebook (k-means cells) + back-projected cell maps + map PCA | diffusion-map embedding | MLP autoencoder bottleneck"""
+"""(2026-11-25) Alternative starting axes for the fully conditioned pipeline (replace decode + volume-PC scores; only column 0 of pc.scores.npy is used downstream)"""
 import sys, os, json, pickle, numpy as np
-mode = sys.argv[1]; SEED = int(os.environ.get("MP_SEED", "0"))   # (11-25) MP_SEED: replicate seed for random bins / k-means / diffusion subsample / MLP init
+mode = sys.argv[1]; SEED = int(os.environ.get("MP_SEED", "0"))
 if mode == "rand":
     out = sys.argv[2]; p = pickle.load(open(os.environ["MP_POSES"], "rb")); n = len(p[0] if isinstance(p, tuple) else p)
     os.makedirs(out + "/start", exist_ok=True); np.save(out + "/start/rand.scores.npy", np.random.default_rng(SEED).standard_normal((n, 1)).astype(np.float32)); print("random scores", n); sys.exit()
-if mode in ("ica", "gmm", "umap", "randdir"):   # non-eigen starts on the residual-model coordinates z0 (beyond PCA): ICA / Bayesian mixture / UMAP; randdir = random-axis CONTROL
+if mode in ("ica", "gmm", "umap", "randdir"):
     out = sys.argv[2]; z0 = np.load(out + "/start/ppca_null_z.npy").astype(np.float64); Zs = (z0 - z0.mean(0)) / z0.std(0); N = len(Zs); S = np.zeros((N, 10), np.float32)
     info = dict(mode=mode, n=N, seed=SEED); rng = np.random.default_rng(SEED); lin = np.linalg.svd(Zs, full_matrices=False)[2][0]
-    if mode == "ica":       # independent components (maximal non-Gaussianity, FastICA); main coordinate = the most BIMODAL component (Sarle's coefficient)
+    if mode == "ica":
         from sklearn.decomposition import FastICA
         from scipy.stats import skew, kurtosis
         Y = FastICA(n_components=Zs.shape[1], whiten="unit-variance", random_state=SEED, max_iter=2000).fit_transform(Zs)
         bc = (skew(Y, axis=0) ** 2 + 1) / kurtosis(Y, axis=0, fisher=False); o = np.argsort(-bc); S[:, :min(10, Y.shape[1])] = Y[:, o][:, :10]; info.update(bimodality=[float(b) for b in bc[o]])
-    elif mode == "gmm":     # Dirichlet-process Gaussian mixture (full covariances); main coordinate = posterior log-odds between the two heaviest states
+    elif mode == "gmm":
         from sklearn.mixture import BayesianGaussianMixture
         sub = rng.choice(N, min(N, 60000), replace=False)
         g = BayesianGaussianMixture(n_components=10, weight_concentration_prior_type="dirichlet_process", weight_concentration_prior=0.01, covariance_type="full", max_iter=1000, n_init=2, random_state=SEED).fit(Zs[sub])
         o = np.argsort(-g.weights_); a, b = int(o[0]), int(o[1]); p = g.predict_proba(Zs); S[:, 0] = np.clip(np.log(p[:, a] + 1e-12) - np.log(p[:, b] + 1e-12), -30, 30)
         info.update(weights=[float(w) for w in g.weights_[o]], pair=[a, b], n_effective=int((g.weights_ > 0.02).sum()))
-    elif mode == "umap":    # UMAP 1-D manifold embedding (fuzzy-graph cross-entropy, not an eigenproblem) on a subsample, extended by k-NN regression
+    elif mode == "umap":
         import umap
         from sklearn.neighbors import KNeighborsRegressor
         sub = rng.choice(N, min(N, 50000), replace=False); E = umap.UMAP(n_components=1, n_neighbors=30, min_dist=0.0, random_state=SEED).fit_transform(Zs[sub])[:, 0]
         S[:, 0] = KNeighborsRegressor(n_neighbors=15, weights="distance").fit(Zs[sub], E).predict(Zs); info.update(sub=len(sub))
-    else:                   # CONTROL: a random direction in z0 (tests whether the main-coordinate step matters at all)
+    else:
         v = rng.standard_normal(Zs.shape[1]); v /= np.linalg.norm(v); S[:, 0] = Zs @ v; info.update(direction=v.tolist())
     info["corr_with_linear_pc1"] = float(abs(np.corrcoef(S[:, 0], Zs @ lin)[0, 1]))
     S[:, 0] = (S[:, 0] - S[:, 0].mean()) / S[:, 0].std(); np.save(out + "/pc.scores.npy", S); json.dump(info, open(out + "/start.json", "w"), indent=1); print(json.dumps(info)); sys.exit()
-if mode in ("vq", "diffmap", "mlp"):   # (11-25) non-network starts built on the unconditioned residual-model coordinates z0 (OUT/start/ppca_null_z.npy, from the free stage)
+if mode in ("vq", "diffmap", "mlp"):
     out = sys.argv[2]; z0 = np.load(out + "/start/ppca_null_z.npy").astype(np.float64); Zs = (z0 - z0.mean(0)) / z0.std(0); N = len(Zs); S = np.zeros((N, 10), np.float32); info = dict(mode=mode, n=N, seed=SEED)
     from sklearn.neighbors import NearestNeighbors
-    if mode == "vq":      # codebook (k-means cells in z0) -> back-projected cell maps -> weighted PCA of the maps -> particle score = mean over the nearest cells
+    if mode == "vq":
         from sklearn.cluster import MiniBatchKMeans
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../lib")); from fastbp import FastBP, lowpass
         NC = int(os.environ.get("MP_VQ_NC", "300")); km = MiniBatchKMeans(NC, random_state=SEED, n_init=3, batch_size=4096).fit(Zs); c = km.labels_; n = np.bincount(c, minlength=NC).astype(float)
@@ -50,13 +45,13 @@ if mode in ("vq", "diffmap", "mlp"):   # (11-25) non-network starts built on the
         V = (sw * Fc).T @ u; V /= np.linalg.norm(V, axis=0); P = Fc @ V; tot = float((wn[:, None] * Fc ** 2).sum())
         kk = int(os.environ.get("MP_VQ_KNN", "8")); idx = NearestNeighbors(n_neighbors=kk).fit(km.cluster_centers_).kneighbors(Zs, return_distance=False); S[:] = P[idx].mean(1)
         info.update(cells=NC, knn=kk, var=[float(l / tot) for l in lam]); np.save(out + "/start/vq_cells.npy", c.astype(np.int16)); np.save(out + "/start/vq_cellmaps.npy", F.astype(np.float32))
-    elif mode == "diffmap":   # diffusion-map / spectral embedding on a subsample, extended to all particles by k-NN regression
+    elif mode == "diffmap":
         from sklearn.manifold import SpectralEmbedding
         from sklearn.neighbors import KNeighborsRegressor
         sub = np.random.default_rng(SEED).choice(N, min(N, int(os.environ.get("MP_DM_SUB", "30000"))), replace=False)
         E = SpectralEmbedding(n_components=10, affinity="nearest_neighbors", n_neighbors=int(os.environ.get("MP_DM_K", "30")), random_state=SEED).fit_transform(Zs[sub])
         S[:] = KNeighborsRegressor(n_neighbors=15, weights="distance").fit(Zs[sub], E).predict(Zs); info.update(sub=len(sub))
-    else:                     # nonlinear PCA: denoising MLP autoencoder 8 -> 128 -> 128 -> 1 -> 128 -> 128 -> 8; start = the bottleneck (a principal curve)
+    else:
         import torch, torch.nn as nn
         torch.manual_seed(SEED); dev = "cuda" if torch.cuda.is_available() else "cpu"; d = Zs.shape[1]; X = torch.tensor(Zs, dtype=torch.float32, device=dev)
         enc = nn.Sequential(nn.Linear(d, 128), nn.SiLU(), nn.Linear(128, 128), nn.SiLU(), nn.Linear(128, 1)).to(dev)

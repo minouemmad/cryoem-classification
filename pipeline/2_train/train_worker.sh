@@ -1,10 +1,4 @@
 #!/bin/bash
-# Training queue worker (any machine; one per GPU).  Usage: train_worker.sh CONF GPU [MAXWIDTH]
-#   CONF (see config/machine.conf.example) sets BASE (queue.txt, taken.txt, models/<DS>/<NAME>), DATA (<DS>/particles.128.mrcs, poses.pkl, ctf.pkl), PY, CRYODRGN, SCD (this dir).
-#   Queue line: TYPE DS NAME SEED ZDIM BETA LAMBDA [WIDTH=1024] [EPOCHS=50] [STACK=particles.128.mrcs]
-#     TYPE rae (train_rae.py, --rae-beta / --rae-lambda) | vae (cryodrgn train_vae, --beta) | ae (train_ae.py, plain autoencoder)
-#   A job is taken only when DATA/DS/STACK.ok exists (stack fully copied) and WIDTH <= MAXWIDTH (e.g. 256 on 11 GB cards).
-#   Fixed: NU poses, encoder/decoder WIDTH x 3, batch 64, lazy loading, fp32, checkpoint every 5 epochs; resumes from the latest checkpoint.
 source $1; GPU=$2; MAXW=${3:-99999}; NW=${NW:-4}; export CUDA_DEVICE_ORDER=PCI_BUS_ID; Q=$BASE/queue.txt
 log() { echo "$(date '+%m-%d %H:%M') [${TAG:-$(hostname -s)} gpu$GPU] $*" >> $BASE/worker.log; }
 next() { ( flock 9; while read -r t ds nm rest; do [[ -z $t || $t == \#* ]] && continue; grep -qxF "$ds/$nm" $BASE/taken.txt 2>/dev/null && continue

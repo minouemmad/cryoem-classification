@@ -1,5 +1,3 @@
-# One feeder tick (inside `cryosparcm cli`, globals api, STATES, HOST, GPU): over all chains in the STATES glob (sorted file names = priority),
-# enqueue ab initio once its import completed (cap 2 running) and NU once its ab initio completed (cap 2); pause below 300 GB free on /data.
 import glob, json, os
 from collections import Counter
 CAP = {'ab': 2, 'nu': 2}; ACTIVE = ('queued', 'launched', 'started', 'running', 'waiting'); order = []

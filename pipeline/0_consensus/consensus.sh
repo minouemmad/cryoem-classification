@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Consensus poses + cryoDRGN inputs for one dataset (after prepare.py NAME, write_star.py NAME and cs_pose_jobs.py inside cryosparcm cli):
-#   cryoSPARC: import -> homogeneous refinement -> backprojection -> NU refinement, each queued once its parent completes
-#   cryoDRGN:  ctf.pkl and the 128 px stack (in parallel) -> NU poses in particle order -> poses.pkl
-# Usage: consensus.sh NAME CRYOSPARC_GPU     -> $RES/NAME/inputs/{particles.128.mrcs, ctf.pkl, poses.pkl}; log $RES/NAME/consensus.log
 set -u; source "$(dirname "$(readlink -f "$0")")/../../config/env.sh"; H=$ROOT/pipeline/0_consensus
 NAME=$1; GPU=$2; R=$RES/$NAME; N=$R/nu_consensus; I=$R/inputs; J=$N/cryosparc_job.json; LOG=$R/consensus.log; mkdir -p $I
 log() { echo "$(date '+%m-%d %H:%M') $*" >> $LOG; }

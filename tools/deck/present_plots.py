@@ -1,10 +1,8 @@
-"""Plots for build_deck_present.py: ICA-coordinate histogram, first two coordinates coloured by class, within-class variance elbow.
-DATA/pipe_plot.npz: <DS>_S0all (ICA coordinate, all particles), <DS>_S and <DS>_lab (2 coordinates and K labels, 20k subsample).
-Usage: present_plots.py DATA   -> DATA/plots/*.png"""
+"""Plots for build_deck_present.py: ICA-coordinate histogram, first two coordinates coloured by class, within-class variance elbow"""
 import glob, json, sys, numpy as np, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
-for f in glob.glob("/usr/share/fonts/liberation/LiberationSans*.ttf"): fm.fontManager.addfont(f)   # metric-compatible with Arial
+for f in glob.glob("/usr/share/fonts/liberation/LiberationSans*.ttf"): fm.fontManager.addfont(f)
 plt.rcParams.update({"font.family": ["Arial", "Liberation Sans"], "font.size": 13, "axes.spines.top": False, "axes.spines.right": False,
                      "axes.edgecolor": "#666666", "xtick.color": "#666666", "ytick.color": "#666666"})
 D = sys.argv[1].rstrip("/") + "/"; z = np.load(D + "pipe_plot.npz"); KR = json.load(open(D + "krules.json"))

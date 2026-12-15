@@ -1,6 +1,4 @@
-"""Domain regions TMD1 / NBD1 / TMD2 / NBD2 and the PDB envelope from the best fit in fit_out.txt (run in the envelope dir).
-env64_pdb.npy = protein region of the fitted model dilated by 2 voxels (the envelope used by default). A hand-1 fit means the map was
-flipped, so the regions are flipped back to the pipeline frame.   -> regions.npz, env64_pdb.npy"""
+"""Domain regions TMD1 / NBD1 / TMD2 / NBD2 and the PDB envelope from the best fit in fit_out.txt (run in the envelope dir)"""
 import json, os, re
 import numpy as np
 from scipy.ndimage import gaussian_filter, binary_dilation

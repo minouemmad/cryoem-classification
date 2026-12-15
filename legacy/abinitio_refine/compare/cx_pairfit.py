@@ -1,8 +1,4 @@
-"""ChimeraX: refine the rigid fit of each moving map onto its reference (local fitmap) and resample it on the
-reference grid, so difference maps show density changes rather than misregistration.
-Env PAIRS = "out.mrc=moving.mrc,ref.mrc;..."; optional COREPDB (+ CORERES) restricts the fit to that zone.
-Run: chimerax --nogui --offscreen --exit --script cx_pairfit.py
-"""
+"""ChimeraX: refine the rigid fit of each moving map onto its reference (local fitmap) and resample it on the"""
 import os
 from chimerax.core.commands import run
 for item in os.environ["PAIRS"].split(";"):
@@ -11,7 +7,7 @@ for item in os.environ["PAIRS"].split(";"):
     out, rest = item.split("="); mov, ref = rest.split(",")
     r = run(session, f"open {ref}")[0]; m = run(session, f"open {mov}")[0]
     p0 = m.position
-    core = os.environ.get("COREPDB")            # fit on the TMD core only (CFTR's rigid frame); NBD motions stay in the difference
+    core = os.environ.get("COREPDB")
     if core:
         mol = run(session, f"open {core}")[0]
         z = run(session, f"volume zone #{m.id_string} nearAtoms #{mol.id_string}:{os.environ.get('CORERES', '1-388,841-1173')} range 6 newMap true")

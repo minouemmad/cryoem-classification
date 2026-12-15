@@ -1,5 +1,4 @@
-"""ChimeraX: render maskedT/<name>.mrc for env NAMES (space separated) in the deck style (camera on $DECK/maskedT/class_P8, 35,000 A^3, dust < 6 A, surface coloured by <name>_diff, blue less /
-red more density than the reference map). env D = dir holding maskedT/ -> D/renders/<name>.png"""
+"""ChimeraX: render maskedT/<name>.mrc for env NAMES (space separated) in the deck style (camera on $DECK/maskedT/class_P8, 35,000 A^3, dust < 6 A, surface coloured by <name>_diff, blue less /"""
 import json, os
 from chimerax.core.commands import run
 L = os.environ["D"]; V7 = os.environ["DECK"]
@@ -16,7 +15,7 @@ for n in os.environ["NAMES"].split():
     m = run(session, f"open {L}/maskedT/{n}.mrc")[0]
     run(session, f"volume #{m.id_string} step 1"); run(session, f"volume #{m.id_string} fastEncloseVolume 35000")
     run(session, f"surface dust #{m.id_string} size 6")
-    if n in SOLID:                                   # env SOLID="name=#hex ...": plain colour
+    if n in SOLID:
         run(session, f"volume #{m.id_string} color {SOLID[n]}")
         run(session, f"save {L}/renders/solid_{n}.png width 700 height 700 supersample 3 transparentBackground true")
         print("RENDER", n, flush=True); run(session, f"close #{m.id_string}"); continue

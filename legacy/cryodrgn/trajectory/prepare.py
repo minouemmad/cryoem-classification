@@ -1,15 +1,12 @@
-"""K = 20 bins along the dominant latent PC (PCA of z) and the dominant volume PC (weighted PCA of the decoded
-centres; particle score = nearest centre's) -> bins_*.npy, z_*.txt (mean z per bin), scores_*.npy, stats.json.
-Usage: prepare.py NAME RUN_DIR DECODED_DIR MASK64 OUT_DIR
-"""
+"""K = 20 bins along the dominant latent PC (PCA of z) and the dominant volume PC (weighted PCA of the decoded"""
 import json, os, sys
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from cryo_utils import load_latents, read_volume, volume_features  # noqa: E402
-from scipy.sparse.linalg import eigsh  # noqa: E402
-from sklearn.cluster import KMeans  # noqa: E402
-from sklearn.neighbors import NearestNeighbors  # noqa: E402
+from cryo_utils import load_latents, read_volume, volume_features
+from scipy.sparse.linalg import eigsh
+from sklearn.cluster import KMeans
+from sklearn.neighbors import NearestNeighbors
 
 name, run, dec, mask64, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4], Path(sys.argv[5])
 out.mkdir(parents=True, exist_ok=True)
@@ -36,7 +33,7 @@ lam2, u = eigsh(G, k=10, which="LA"); oo = np.argsort(-lam2); lam2, u = lam2[oo]
 V = (sw[:, None] * Fc).T @ u; V /= np.linalg.norm(V, axis=0)
 P = Fc @ V
 vboot = []
-for _ in range(50):                                   # resample particles -> centre weights -> PC1 direction
+for _ in range(50):
     wb = np.bincount(near[rng.integers(0, len(z), len(z))], minlength=len(C)) + 1.0; wb /= wb.sum()
     Fb = F - wb @ F; sb = np.sqrt(wb)
     _, ub = eigsh((sb[:, None] * Fb) @ (sb[:, None] * Fb).T, k=1, which="LA")

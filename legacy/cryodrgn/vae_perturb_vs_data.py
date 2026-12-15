@@ -1,8 +1,5 @@
 #!/usr/bin/env python
-"""How well does a trained cryoDRGN VAE reproduce the particle images when (A) z is perturbed with the PE fixed,
-or (B) the PE frequencies are perturbed with z fixed? Per-particle fit and class averages along latent bins.
-Usage: vae_perturb_vs_data.py --pe-run <pe_tests dir> -o OUT [--bins 150 --per-bin 200]
-"""
+"""How well does a trained cryoDRGN VAE reproduce the particle images when (A) z is perturbed with the PE fixed,"""
 import argparse
 import json
 import math
@@ -27,7 +24,7 @@ def fib_sphere(n):
 
 
 def rotate_imgs(img, theta, c):
-    """rotate B x H x W images by theta (rad) about pixel (c, c); bilinear, zeros outside."""
+    """rotate B x H x W images by theta (rad) about pixel (c, c); bilinear, zeros outside"""
     B, H, W = img.shape
     ys, xs = torch.meshgrid(torch.arange(H, device=img.device, dtype=img.dtype),
                             torch.arange(W, device=img.device, dtype=img.dtype), indexing="ij")
@@ -39,7 +36,7 @@ def rotate_imgs(img, theta, c):
 
 
 def frc(a, b, shell, nsh):
-    """FRC by shell between two real images (B x D x D) via FFT."""
+    """FRC by shell between two real images (B x D x D) via FFT"""
     fa, fb = torch.fft.fftshift(torch.fft.fft2(a), dim=(-2, -1)), torch.fft.fftshift(torch.fft.fft2(b), dim=(-2, -1))
     num = torch.zeros(len(a), nsh, device=a.device, dtype=torch.float64)
     pa, pb = torch.zeros_like(num), torch.zeros_like(num)
@@ -57,8 +54,6 @@ def main():
     p.add_argument("--bins", type=int, default=150)
     p.add_argument("--per-bin", type=int, default=200)
     p.add_argument("--n-dirs", type=int, default=1500)
-    # 2026-11-07: run on another model / pose set, and choose the noise levels (both in SD units of the perturbed input:
-    # z noise in per-dimension SDs of z; frequency noise in SDs of the encoding frequencies B, i.e. 0.01 = the old "1 %")
     p.add_argument("--run", default=None, help="cryoDRGN run dir (default: the VAE of --pe-run)")
     p.add_argument("--poses", default=None, help="poses.pkl (default: the one of --pe-run)")
     p.add_argument("--z-sd", type=float, nargs="*", default=[0.25, 0.5, 1.0, 2.0])
@@ -75,7 +70,7 @@ def main():
     dev = torch.device("cuda")
     torch.backends.cuda.matmul.allow_tf32 = False
     ctx = T.Ctx(args, dev)
-    N, D = ctx.data.N, ctx.D           # D = 129 lattice; real images are (D-1) x (D-1)
+    N, D = ctx.data.N, ctx.D
     Dr = D - 1
     rot_all = ctx.pt.rots.detach().cpu().numpy() if hasattr(ctx.pt, "rots") else None
     if rot_all is None:
@@ -83,7 +78,6 @@ def main():
                              for s in range(0, N, 4096)]).numpy()
     rot_all = rot_all.reshape(N, 3, 3)
 
-    # ---- view bins: particles whose viewing direction (row 2 of R; slice plane = rows 0,1) is within VIEW_DEG of a grid dir
     v = rot_all[:, 2, :]
     dirs = fib_sphere(a.n_dirs)
     best, bestc = np.zeros(N, int), np.full(N, -2.0)
@@ -103,15 +97,13 @@ def main():
             bin_of[int(i)] = b_i
     sel = np.sort(np.concatenate(members))
     print(f"{len(order)} view bins, particles per bin {min(map(len, members))}-{max(map(len, members))}, total {len(sel)}", flush=True)
-    # in-plane angle of each particle relative to its bin's reference particle (first member)
     theta = np.zeros(N)
     for m in members:
         R0 = rot_all[m[0]]
         for i in m:
             Ri = rot_all[i]
-            theta[i] = math.atan2(R0[0] @ Ri[1], R0[0] @ Ri[0])   # Rz(theta) @ Ri has row 0 closest to R0[0]
+            theta[i] = math.atan2(R0[0] @ Ri[1], R0[0] @ Ri[0])
 
-    # ---- variants
     ref = ctx.R0.decoder.rand_freqs.data.detach().clone()
     zstd = ctx.z.std(0)
     zmean = ctx.z.mean(0)
@@ -147,7 +139,6 @@ def main():
         img = img.view(-1, D, D)[:, :-1, :-1]
         return torch.stack([fft.iht2_center(im) for im in img])
 
-    # ---- rotation sign self-check with noise-free predictions
     chk = torch.from_numpy(sel[:8]).to(dev)
     with torch.no_grad():
         Rr = ctx.pt.get_pose(chk)[0]
@@ -160,7 +151,6 @@ def main():
     SIGN = max(cc, key=cc.get)
     print("rotation self-check (corr with directly rendered in-plane-rotated slice):", cc, "-> sign", SIGN, flush=True)
 
-    # ---- accumulate
     nb = len(members)
     acc = {n: torch.zeros(nb, Dr, Dr, device=dev, dtype=torch.float64) for n in names}
     dat = torch.zeros(2, nb, Dr, Dr, device=dev, dtype=torch.float64)
@@ -198,7 +188,6 @@ def main():
             if done % (128 * 40) < 128:
                 print(f"{done}/{len(sel)} {time.time() - t0:.0f}s", flush=True)
 
-    # ---- metrics
     nsh = Dr // 2 + 1
     yy, xx = torch.meshgrid(torch.arange(Dr, device=dev), torch.arange(Dr, device=dev), indexing="ij")
     rr = ((yy - Dr // 2) ** 2 + (xx - Dr // 2) ** 2).float().sqrt().round().long().clamp(max=nsh - 1)

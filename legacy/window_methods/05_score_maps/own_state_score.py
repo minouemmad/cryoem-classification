@@ -1,4 +1,4 @@
-"""Label-free own-state score D_own: signal shared by the two half maps of a window, relative to random-subset reference maps."""
+"""Label-free own-state score D_own: signal shared by the two half maps of a window, relative to random-subset reference maps"""
 import json, sys
 from pathlib import Path
 import numpy as np, mrcfile

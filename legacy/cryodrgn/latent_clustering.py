@@ -34,7 +34,7 @@ def knn_graph(X, k):
 
 
 def spectral_embed(X, k_nn, n_eig):
-    """Rows of the first n_eig eigenvectors of the symmetric normalized Laplacian + eigenvalues."""
+    """Rows of the first n_eig eigenvectors of the symmetric normalized Laplacian + eigenvalues"""
     A = knn_graph(X, k_nn)
     L = csgraph.laplacian(A, normed=True)
     vals, vecs = eigsh(L, k=n_eig + 1, sigma=-1e-3, which="LM")
@@ -126,7 +126,6 @@ def main():
     mu, cov = z.mean(0), np.cov(z.T)
     Ks = list(range(2, a.kmax + 1))
 
-    # ---- representation: one embedding for the real latent, one per null replicate ----
     pool = rng.choice(N, a.n * (a.boots + 1) + a.probe, replace=False)
     probe_idx = pool[: a.probe]
     samples = [pool[a.probe + b * a.n: a.probe + (b + 1) * a.n] for b in range(a.boots + 1)]
@@ -166,7 +165,6 @@ def main():
     def save():
         a.out.write_text(json.dumps(res, indent=1))
 
-    # ---------------- k-means ----------------
     log("kmeans")
     rows = []
     for k in Ks:
@@ -194,7 +192,6 @@ def main():
         r["ami_classes"] = ami(cls, lab)
         rows.append(r)
         log("kmeans", {kk: round(v, 3) for kk, v in r.items()})
-    # gap at K = 1 for the 1-SE rule
     logW1 = np.log(((X - X.mean(0)) ** 2).sum())
     refs1 = [np.log(((G - G.mean(0)) ** 2).sum()) for G in
              ([make_null(a.n, 500 + s) for s in range(a.gap_refs)] if a.rep == "z" else nulls)]
@@ -202,7 +199,6 @@ def main():
     res["methods"]["kmeans"] = dict(by_k=rows, gap_k1=gap1)
     save()
 
-    # ---------------- GMM ----------------
     log("gmm")
     rows = []
     for k in [1] + Ks:
@@ -225,7 +221,6 @@ def main():
     res["methods"]["gmm"] = dict(by_k=rows)
     save()
 
-    # ---------------- Ward ----------------
     log("ward")
     ns_ = a.n_small
     Xw = [Xs[b][:ns_] for b in range(a.boots + 1)]
@@ -245,7 +240,6 @@ def main():
     res["methods"]["ward"] = dict(by_k=rows)
     save()
 
-    # ---------------- spectral ----------------
     log("spectral")
     n_eig = a.kmax + 2
     embs = [spectral_embed(Xs[b][:ns_], a.knn, n_eig) for b in range(min(a.boots, 4) + 1)]
@@ -273,7 +267,6 @@ def main():
                                       null_eigenvalues=[nv.tolist() for nv, _ in nembs])
     save()
 
-    # ---------------- Leiden ----------------
     log("leiden")
     import igraph as ig
 
@@ -308,7 +301,6 @@ def main():
     res["methods"]["leiden"] = dict(by_res=rows)
     save()
 
-    # ---------------- HDBSCAN ----------------
     log("hdbscan")
     rows = []
     for frac in (0.005, 0.01, 0.02, 0.05):
@@ -327,7 +319,6 @@ def main():
     res["methods"]["hdbscan"] = dict(by_mcs=rows)
     save()
 
-    # ---------------- DP-GMM ----------------
     log("dpgmm")
     rows = []
     for wcp in (1e-3, 1e-1, 10.0):

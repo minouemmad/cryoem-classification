@@ -53,7 +53,6 @@ def maps_row(s, items, y0, label, bb, areaw, tag, ncol=None, maxh=2.3):
         else: text(s, x, y + ph / 2, pw, 0.3, "missing", 10, GREY, align=PP_ALIGN.CENTER)
         text(s, x, y + ph + 0.01, pw, 0.6, cap, 8 if n <= 8 else 7, TEAL, True, PP_ALIGN.CENTER)
     return y0 + 0.3 + ph + 0.62
-# ---- title + method
 s = prs.slides.add_slide(prs.slide_layouts[6])
 text(s, 0.8, 2.3, W - 1.6, 1.0, "How many distinct volumes? Three definitions", 34, DARK, True)
 text(s, 0.8, 3.4, W - 1.6, 1.5, ["RPC-ICA and RPC-mixture, own-pose NU maps, J4001 · J399 · J4624 · J2708 — label-free (no heteroref map, label or comparison).", "2026-11-30"], 16, GREY)
@@ -70,7 +69,6 @@ steps = [("Shared", "K = 2, 3, … up to 12 (cap): each class NU-refined on its 
          ("Definition 3", "Continuum: no counting. Particles ordered along the run's main coordinate, cut into 8 equal bins; one own-pose NU map per bin (a trajectory).")]
 for i, (a, b) in enumerate(steps):
     y = 1.6 + i * 1.08; text(s, 0.6, y, 2.2, 0.9, a, 14, TEAL, True); text(s, 2.8, y + 0.02, 10.0, 1.05, b, 11, DARK)
-# ---- summary
 data = {}
 for ds in DSS:
     D = f"{MAPS}{ds}_full/"
@@ -86,7 +84,6 @@ for ds, X in data.items():
         rows.append([TTL[ds] if m == MS[0][0] else "", nm, c[0], c[1], "8 maps"])
 s = prs.slides.add_slide(prs.slide_layouts[6]); header(s, "Summary: number of distinct volumes", "K* = last K that added a new volume; → number of final volumes after merging.")
 table(s, rows, 0.45, 1.7, W - 0.9, [1.8, 1.2, 1.6, 1.6, 1.2], 11, 0.4)
-# ---- per dataset / method
 rf = lambda ds, key: f"{SD}cmp/full_{ds}/renders/solid_{ds}_full_{key}.png"
 for ds, X in data.items():
     col, CC = X["col"], X["cc"]
@@ -118,7 +115,6 @@ for ds, X in data.items():
             tx = 9.95; text(s, tx, 1.5, W - 0.3 - tx, 0.3, "cc, final volumes", 11, DARK, True)
             table(s, mx, tx, 1.8, W - 0.3 - tx, [1] * (len(fin) + 1), 7 if len(fin) > 6 else 8, 0.22)
             text(s, tx, 1.9 + 0.22 * len(mx), W - 0.3 - tx, 1.0, "cc of (map − consensus), 8 Å, envelope; final volumes only.", 7, GREY)
-        # trajectory
         tk = [f"nu_{m}_traj_g{g}" for g in range(8)]
         if any(k in col for k in tk):
             s = prs.slides.add_slide(prs.slide_layouts[6])

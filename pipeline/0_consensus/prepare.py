@@ -1,8 +1,4 @@
-"""Prepare one dataset for cryoSPARC import + cryoDRGN.
-Writes results_cryodrgn/NAME/nu_consensus/: NAME_particles.cs (protein classes, absolute stack paths),
-classes/<C>.cs (uids per heteroref class, evaluation only), init_volume.mrc (resampled to the particle grid), prep.json.
-Usage: prepare.py NAME
-"""
+"""Prepare one dataset for cryoSPARC import + cryoDRGN"""
 import json
 import os
 import sys
@@ -13,7 +9,7 @@ import numpy as np
 import numpy.lib.recfunctions as rfn
 
 sys.path.insert(0, os.path.dirname(__file__))
-from registry import FIRST_PROTEIN_CLASS, R, SETS  # noqa: E402
+from registry import FIRST_PROTEIN_CLASS, R, SETS
 
 name = sys.argv[1]
 cfg = SETS[name]
@@ -62,12 +58,11 @@ for c in range(FIRST_PROTEIN_CLASS, cls.max() + 1):
 box = int(cs["blob/shape"][0][0])
 apix = float(cs["blob/psize_A"][0])
 
-# starting map: Fourier crop/pad to the particle grid
 with mrcfile.open(cfg["init_volume"], permissive=True) as m:
     v = m.data.astype(np.float32)
     va = float(m.voxel_size.x)
 nv = v.shape[0]
-target_n = int(round(nv * va / apix))          # same physical extent at the particle pixel size
+target_n = int(round(nv * va / apix))
 F = np.fft.fftshift(np.fft.fftn(v))
 if target_n <= nv:
     s = (nv - target_n) // 2
@@ -76,7 +71,7 @@ else:
     p0 = (target_n - nv) // 2
     F = np.pad(F, [(p0, target_n - nv - p0)] * 3)
 w = np.real(np.fft.ifftn(np.fft.ifftshift(F))).astype(np.float32) * (target_n / nv) ** 3
-if target_n != box:                              # then real-space crop / pad to the particle box
+if target_n != box:
     if target_n > box:
         s = (target_n - box) // 2
         w = w[s:s + box, s:s + box, s:s + box]

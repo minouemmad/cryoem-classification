@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""(11-25) Argon dispatcher for the label-free class sets of the non-cryoDRGN starts (start_free / vq / mlp / diffmap) + start_latent ( every K: J4001 J207 J2708 2-5, J399 2-10)
--> import + ab initio + NU on hudson (P17 + feeder_od), ganges (cryoSPARC v4, own project P34) or east (v5, P41), whichever has room.
-Each pass: (1) hudson: finished pipeline runs, existing P17 set files, feeder backlog; (2) remote chain status; (3) finished remote NU maps -> hudson od/remote/<host>_<P>/<J>/
-and axis_survey/cryosparc_jobs_remote_<host>_od_<DS>_<RUN>_K<K>.json (pdir) for od_compare; (4) pending sets (lowest K first) -> free machines.
-Usage: dispatch.py [once]      state argon_dispatch/state.json, log argon_dispatch/dispatch.log  (kept in the project dir: login-node scratch is per node)"""
+"""(11-25) Argon dispatcher for the label-free class sets of the non-cryoDRGN starts (start_free / vq / mlp / diffmap) + start_latent ( every K: J4001 J207 J2708 2-5, J399 2-10)"""
 import json, os, re, shlex, subprocess, sys, time
 D = os.path.dirname(os.path.abspath(__file__)); LOG = D + "/dispatch.log"; STF = D + "/state.json"
 R = "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/"; B = R + "model_pipeline/"; A = R + "J4001_gP25_WT/candidate_groups_epoch50/axis_survey/"
 PY = "/home/mae2183/miniconda3/envs/cryodrgn/bin/python"; HU = "mae2183@hudson.biology.columbia.edu"
-KS = {"J4001": range(2, 6), "J207": range(2, 6), "J2708": range(2, 6), "J399": range(2, 11)}; DSO = list(KS); METH = ["free", "vq", "mlp", "diffmap", "latent"]   # (11-25) latent (cryoDRGN encoder PC1) added on request
+KS = {"J4001": range(2, 6), "J207": range(2, 6), "J2708": range(2, 6), "J399": range(2, 11)}; DSO = list(KS); METH = ["free", "vq", "mlp", "diffmap", "latent"]
 SRC = {"J4001": R + "J4001_gP25_WT", "J207": R + "J207_hP12_IDOR4", "J2708": R + "J2708_eP30_F508del_E1371W", "J399": R + "J399_hP7_E1371Q_ATP"}
 REM = {"ganges": dict(ssh="mae2183@ganges.biology.columbia.edu", data="/data/mae2183_cs/mp/data", stars="/data/mae2183_cs/od_stars", cap=6, run="python3 ~/remote_cs/od/remote_v4.py"),
        "east": dict(ssh="mae2183@east.biology.columbia.edu", data="/scratch/mae2183/mp/data", stars="/scratch/mae2183/od_stars", cap=6, run="python3 ~/remote_cs/od/remote_v5_run.py")}
-EXF = D + "/extra_sets.txt"   # (11-25) pre-built sets (STARs + set.json already in od/<DS>/<RUN>_K<K>/, e.g. axis windows): "DS RUN K" per line, remote only, assigned first
+EXF = D + "/extra_sets.txt"
 def extra(): return [(a, b, int(c)) for a, b, c in (l.split() for l in open(EXF) if l.strip() and not l.startswith("#"))] if os.path.exists(EXF) else []
 HCAP = int(os.environ.get("HCAP", "30")); FINAL = ("completed", "failed", "killed")
 SSH = ["ssh", "-o", "ControlPath=" + os.path.expanduser("~/.ssh/cm-%r@%h"), "-o", "BatchMode=yes"]
@@ -59,7 +55,7 @@ def fetch(h):
                 if nm not in st["failed"]: st["failed"].append(nm); log("FAILED", h, nm, c["status"])
                 continue
             if c["status"][2] != "completed" or nm in v["fetched"]: continue
-            pd = B + f"od/remote/{h}_{os.path.basename(c['dir'])}"   # c["dir"] = remote project dir
+            pd = B + f"od/remote/{h}_{os.path.basename(c['dir'])}"
             r = pipe(REM[h]["ssh"], f"cd {c['dir']} && tar -cf - {c['nu']}/*.mrc", HU, f"mkdir -p {pd} && tar -C {pd} -xf - && ls {pd}/{c['nu']}/*_volume_map_half_B.mrc")
             if "half_B" in r.stdout: v["fetched"].append(nm); new = True; log("fetched", h, nm, c["nu"])
             else: log("fetch failed", h, nm, r.stderr[-200:])

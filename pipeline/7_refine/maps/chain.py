@@ -1,8 +1,3 @@
-# Class-map refinement for any dataset, exec'd in `cryosparcm cli` (env.sh: cs).  Globals: api, D ($MAPS/<DS><TAG>/), SETS, RECON (bool, default True: consensus-pose
-# reconstruction), CLSNU (bool: own-pose NU per class from the consensus NU map, params NUPC), LOCAL (bool), NUP (consensus NU param overrides),
-# PROJ / WS / HOST / GPU / NU_TEMPLATE (cryoSPARC project, workspace, lane host, GPU, NU job whose parameters are copied; defaults P17 / W1 / hudson / 2 / J452)
-#   import all particles + consensus seed -> NU refine (consensus poses on this stack);  per class: import class STAR -> Particle Sets intersect with the NU particles
-#   (keeps consensus poses) -> homogeneous reconstruction (+ optional local refinement).  State: D/cs/state.json
 import json, os
 g = globals(); sd = json.load(open(D + 'seeds/seeds.json')); meta = sd['_meta']; DS = meta['ds']; os.makedirs(D + 'cs', exist_ok=True); STATE = D + 'cs/state.json'
 st = json.load(open(STATE)) if os.path.exists(STATE) else {}; save = lambda: json.dump(st, open(STATE, 'w'), indent=1); P, W = g.get('PROJ', 'P17'), g.get('WS', 'W1'); HOST, GPU = g.get('HOST', 'hudson'), int(g.get('GPU', 2)); new = []

@@ -1,4 +1,4 @@
-"""(11-25) east wrapper: builds the `cryosparcm cli` expression that execs remote_v5.py.  Usage: remote_v5_run.py create STATE TITLE STAR...  |  status STATE..."""
+"""(11-25) east wrapper: builds the `cryosparcm cli` expression that execs remote_v5.py.  Usage: remote_v5_run.py create STATE TITLE STAR...  |  status STATE"""
 import json, os, subprocess, sys
 CS = "/data1/sergey/PROGRAM/CRYOSPARC2/cryosparc2_master/bin/cryosparcm"; H = os.path.dirname(os.path.abspath(__file__)); cmd = sys.argv[1]
 g = dict(CMD=cmd, REFP=H + "/refp.json")

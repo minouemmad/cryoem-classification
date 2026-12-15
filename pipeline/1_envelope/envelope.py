@@ -1,6 +1,4 @@
-"""Label-free protein envelope: consensus back-projection of all particles (fixed NU poses), Fourier-cropped to 64^3 and low-passed
-to 10 A as in the pipeline; envelope = largest connected region above solvent mean + 3 SD (solvent = voxels beyond 0.42 box), dilated 2 voxels.
-Usage: envelope.py STACK POSES CTF OUTDIR   -> env64.npy (bool), mask64.mrc, consensus64.npy"""
+"""Label-free protein envelope: consensus back-projection of all particles (fixed NU poses), Fourier-cropped to 64^3 and low-passed"""
 import os, sys
 from pathlib import Path
 import numpy as np

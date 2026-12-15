@@ -20,13 +20,9 @@ from cryodrgn.masking import cosine_dilation_mask
 
 def build_mask(consensus, varmap, apix, protein_quantile, mask_quantile,
                dilate_a, edge_a):
-    """Tight, protein-CLAMPED mask of the highest-variance sub-region.
-
-    Returns (mask, info-dict).  The mask is forced to stay on/near the molecule
-    so it can never balloon into the solvent halo.
-    """
+    """Tight, protein-CLAMPED mask of the highest-variance sub-region"""
     prot_level = float(np.quantile(consensus, protein_quantile))
-    protein = consensus > prot_level                     # tight molecular envelope
+    protein = consensus > prot_level
     var_thresh = float(np.quantile(varmap[protein], mask_quantile))
     seed = ((varmap >= var_thresh) & protein).astype(np.float32)
 
@@ -34,8 +30,6 @@ def build_mask(consensus, varmap, apix, protein_quantile, mask_quantile,
                                 edge_dist=edge_a, apix=apix, verbose=False)
     mask = np.asarray(mask, dtype=np.float32)
 
-    # CLAMP to the protein dilated by just the soft-edge width so the mask
-    # follows the moving domain but does not leak across the solvent
     grow = int(np.ceil((dilate_a + edge_a) / apix)) + 1
     bound = binary_dilation(protein, iterations=grow)
     mask *= bound.astype(np.float32)

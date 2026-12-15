@@ -1,5 +1,4 @@
-"""(11-25) Where in the membrane belt is the class signal?  From the saved half maps (envtest2): class signal E = dA*dB outside the union envelope, inside the belt slab,
-binned by distance from the union-envelope surface (A).  TM-helix / TMD-half motion should sit next to the protein surface; detergent-micelle differences further out (ring)."""
+"""(11-25) Where in the membrane belt is the class signal?  From the saved half maps (envtest2): class signal E = dA*dB outside the union envelope, inside the belt slab,"""
 import os
 import json, numpy as np
 from scipy.ndimage import distance_transform_edt

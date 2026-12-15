@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Hands-off K selection and refinement, every 10 min until all listed runs are handled:
-#   reference run DONE -> kselect.py (label-free K = 2..8 scan) -> submit.sh with the candidate K set (ks=auto) or the listed K;
-#   seed run DONE      -> repro.py (classes + rounds across seeds), kselect.py again (adds the seed columns), submit the listed K if any.
-# Usage: auto_select.sh "DS/RUN:KS ..."   e.g. "J399/rae_base:auto J399/rae_s7:3 J399/rae_s101:"   (log $WORK/select/auto.log)
 source "$(dirname "$(readlink -f "$0")")/../config/env.sh"; H=$ROOT/pipeline; O=$WORK/select; mkdir -p $O; L=$O/auto.log
 log() { echo "$(date '+%m-%d %H:%M') $*" >> $L; }
 while true; do

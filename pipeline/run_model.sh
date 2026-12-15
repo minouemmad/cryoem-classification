@@ -1,12 +1,4 @@
 #!/bin/bash
-# Full label-free pipeline for ONE trained model (RAE / VAE / AE), any dataset in config/datasets.tsv; every step is skipped if its output exists:
-#   decode medoid maps -> volume-PC scores -> residual model -> sharpened main coordinate -> fully conditioned search -> classes (-> reassignment)
-# Usage: run_model.sh GPU DS NAME MODELDIR EPOCH [OPTS]          -> $WORK/pipe/DS/NAME/ (DONE when finished; log $WORK/pipe.log)
-#   OPTS = comma list KEY=VALUE exported to every step.  Knobs (defaults):
-#     MP_DECBOX 64, MP_NMED 2000 (decode) | MP_SCFW 8 (score smoothing FWHM, A) | MP_K 8, MP_HI 7, MP_LO 50 (residual model: directions, band A)
-#     MP_LP 10, MP_GRID 64 (map low-pass A / grid for sharpen, search, classes) | MP_NC_SH 200, MP_NC_IT 400, MP_NC_CL 300 (cells per step)
-#     MP_START latent|free|vq|diffmap|mlp|ica|gmm|umap|randdir (+ MP_SEED, MP_REUSE_START=DS/RUN) | MP_KEEP (classes on the first KEEP coordinates only) | MP_REASSIGN=1 (+ MP_RE_K MP_RE_LO MP_RE_HI MP_RE_IT MP_RE_NULL)
-#   Sharing upstream steps of the same model: REUSE_DEC=DS/NAME (decode) | REUSE_SC (decode + scores) | REUSE (+ first residual model) | REUSE_IT (all but classes)
 source "$(dirname "$(readlink -f "$0")")/../config/env.sh"; H=$ROOT/pipeline
 GPU=$1; DS=$2; NM=$3; MD=$4; EP=$5
 read _ STK POS CTF ENV64 MASK AP64 MAXR <<< "$(awk -v d=$DS '$1==d' $DATASETS)"; [ -n "$STK" ] || { echo "unknown dataset $DS"; exit 1; }

@@ -1,7 +1,4 @@
-"""cryoSPARC particle .cs (blob + ctf + alignments3D) -> RELION 3.1 .star.
-Poses: rotvec -> intrinsic ZYZ Euler (rot, tilt, psi); origins = shift (px) x psize (A).
-Usage: cs2star.py IN.cs OUT.star [--n-optics 36]
-"""
+"""cryoSPARC particle .cs (blob + ctf + alignments3D) -> RELION 3.1 .star"""
 import argparse
 import numpy as np
 from scipy.spatial.transform import Rotation

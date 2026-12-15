@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# One dataset end to end, after prepare.py NAME, write_star.py NAME and cs_pose_jobs.py (in cryosparcm cli):
-#   cryoSPARC: import -> homogeneous refinement -> backprojection -> NU refinement (poses), each queued when its parent is done
-#   cryoDRGN:  ctf.pkl + 128 px stack (in parallel) -> NU poses -> VAE (zdim 10, 1024x3, 50 epochs, seed 44688) on a free GPU
-#              -> decode 2000 centres -> 64 px mask -> recon trees along volume PC1 and latent PC1 (incremental K rule)
-# Usage: run_pipeline.sh NAME CRYOSPARC_GPU      Log: results_cryodrgn/NAME/pipeline.log
 set -u
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 NAME=$1; CSGPU=$2

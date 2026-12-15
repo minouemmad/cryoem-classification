@@ -1,5 +1,4 @@
-"""Residual-heterogeneity model, label-free: a K-component linear subspace of what PC1 does not explain, fitted to the IMAGES (3DVA-style probabilistic PCA by EM; fixed NU poses, CTF, per-image scale, pe
-Usage: residual_fit.py OUT TAG [STACK=real|sim] [K=8] [ITERS=30] [HI=7.0] [LO=50.0]     |    residual_fit.py selftest"""
+"""Residual-heterogeneity model, label-free: a K-component linear subspace of what PC1 does not explain, fitted to the IMAGES (3DVA-style probabilistic PCA by EM; fixed NU poses, CTF, per-image scale, pe"""
 import os, sys, time
 from pathlib import Path
 import numpy as np, torch
@@ -76,7 +75,7 @@ def fit(R, Cw, ROT, rows, K, iters, coords, D, vox, msk, seed, say=print):
     for it in range(iters):
         Q, tau2 = orthonorm(realmask(mstep(R, Cw, ROT, rows, zh, Sig, coords, D, vox), msk, vox))
         zh, Sig = estep(R, Cw, ROT, rows, Q, tau2, coords, D)
-        shrink = 1 - Sig.diagonal(dim1=1, dim2=2).mean(0)          # mean posterior information per axis (0 = prior only)
+        shrink = 1 - Sig.diagonal(dim1=1, dim2=2).mean(0)
         if Qp is not None:
             sv = torch.linalg.svdvals(Qp.reshape(K, -1).double() @ Q.reshape(K, -1).double().T)
             say(f"   iter {it + 1:2d}: subspace cosines vs previous iterate min {float(sv.min()):.4f} mean {float(sv.mean()):.4f} | tau2 "
@@ -123,7 +122,7 @@ def selftest():
 if __name__ == "__main__":
     if sys.argv[1] == "selftest":
         selftest(); sys.exit()
-    SC = os.environ.get("MCR_SC", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib")); sys.path.insert(0, SC)      # MCR_SC / MCR_W: other machine (r-lnx209)
+    SC = os.environ.get("MCR_SC", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib")); sys.path.insert(0, SC)
     import os, sys
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib"))
     from fastbp import FastBP, lowpass
@@ -135,8 +134,8 @@ if __name__ == "__main__":
     W = Path(os.environ.get("MCR_W", "/Dedicated/schnieders/maemmad/cryoem-classification/results_cryodrgn/J4001_gP25_WT")); A = Path(os.environ.get("MCR_A", str(W / "candidate_groups_epoch50/axis_survey")))
     O = Path(sys.argv[1]); TAG = sys.argv[2]; ar = sys.argv[3:] + [None] * 5
     STACK = ar[0] or "real"; K = int(ar[1] or 8); IT = int(ar[2] or 30); HI = float(ar[3] or 7.0); LO = float(ar[4] or 50.0); NULL = STACK == "sim"
-    import os                                                    # (2026-11-20) optional switches, defaults = the original run
-    FOLDSEED = int(os.environ.get("MCR_FOLDSEED", 0))            # random 2-fold split of the particles
+    import os
+    FOLDSEED = int(os.environ.get("MCR_FOLDSEED", 0))
     SCORES = os.environ.get("MCR_SCORES", "pc_scan_J4001_rae_nuposes.scores.npy")
     NOISENULL = os.environ.get("MCR_NOISENULL", "") == "1"
     NOEVAL = os.environ.get("MCR_NOEVAL", "") == "1"
@@ -160,7 +159,6 @@ if __name__ == "__main__":
     shell = (bp.lat.freqs2d[bp.mask][band].norm(dim=1) * D).round().long(); say("band pixels", Mb, "| Fourier radius", int(shell.min()), "-", int(shell.max()))
     V = np.load(A / SCORES)[:, 0]; rank = np.argsort(np.argsort(V)) / N; NBm = 20; pbin = np.minimum((rank * NBm).astype(int), NBm - 1)
     maps = [bp.hvol(np.where(pbin == k)[0]) for k in range(NBm)]; say("PC1-bin maps done")
-    # ---- whitened residuals of ALL particles
     R = torch.empty((N, Mb), device=dev); Cw = torch.empty((N, Mb), device=dev); ROT = torch.empty((N, 3, 3), device=dev)
     with torch.no_grad():
         for s in range(0, N, 2000):
@@ -183,7 +181,6 @@ if __name__ == "__main__":
     QQ, TT = [], []
     for f in (0, 1):
         say(f"fold {f}: EM on {len(F[f])} particles"); Q, tau2 = fit(R, Cw, ROT, Ft[f], K, IT, coords, D, vox, msk, seed=f, say=say); QQ.append(Q); TT.append(tau2)
-    # ---- fold agreement (label-free) and alignment of fold 1's axes to fold 0's
     M = (QQ[0].reshape(K, -1).double() @ QQ[1].reshape(K, -1).double().T); Ua, S, Vh = torch.linalg.svd(M); Rot = (Ua @ Vh).float()
     say("tau2 fold 0:", " ".join(f"{x:.4g}" for x in TT[0].tolist())); say("tau2 fold 1:", " ".join(f"{x:.4g}" for x in TT[1].tolist()))
     say("fold-vs-fold subspace cosines (principal angles):", " ".join(f"{x:.3f}" for x in S.tolist()))
@@ -207,7 +204,6 @@ if __name__ == "__main__":
         say(f"   {nm:20s} {cap(v, E[:2]):.3f} / {cap(v, E[:4]):.3f} / {cap(v, E):.3f}   per axis cc: " + " ".join(f"{cc(E[k], v):+.2f}" for k in range(K)))
     if NULL:
         say("null run: done"); sys.exit()
-    # ---- EVALUATION ONLY below
     m3 = (lab >= 0) & (lab <= 2); auc = lambda y, x: max(roc_auc_score(y, x), 1 - roc_auc_score(y, x))
     say("EVAL per axis: corr with PC1 | AUC P7-vs-rest of P6/P7/P8 | AUC AltNBD1-vs-all | AUC other(decoy/absent)-vs-all")
     for k in range(K):

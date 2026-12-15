@@ -1,8 +1,5 @@
 #!/usr/bin/env python
-"""Score every decoder of a pe_tests.py output directory against the held-out particle images (MSE, explained
-variance, per-particle correlation). Writes <dir>/data_metrics.json.
-Usage: pe_eval_data.py <pe_tests_dir> [--zero-shot]
-"""
+"""Score every decoder of a pe_tests.py output directory against the held-out particle images (MSE, explained"""
 import argparse
 import json
 import time
@@ -84,7 +81,6 @@ def main():
     t = time.time()
     out = evaluate_data(ctx, decs, held)
     out["_steps"] = max(int(s) for s in R["retrained"])
-    # learning curves vs the images, from the mse logged at each evaluation (same held-out set, same mse0)
     out["_curve"] = {k: {s: 1 - R["retrained"][s][k]["mse"] / R["retrained"][s]["_mse0"] for s in R["retrained"]}
                      for k in R["retrained"][str(out["_steps"])] if k[0] != "_"}
     json.dump(out, open(f"{a.dir}/data_metrics.json", "w"), indent=1)

@@ -1,7 +1,4 @@
-"""NU-refinement poses -> NAME_particles_NUposes.cs in NAME_particles.cs (= cryoDRGN) order, matched by
-(stack file, index). Particles NU dropped take their pose from the rejected set or the homogeneous refinement.
-Usage: reorder_poses.py NAME
-"""
+"""NU-refinement poses -> NAME_particles_NUposes.cs in NAME_particles.cs (= cryoDRGN) order, matched by"""
 import glob
 import json
 import os
@@ -13,7 +10,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as Rot
 
 sys.path.insert(0, os.path.dirname(__file__))
-from registry import R, SETS  # noqa: E402
+from registry import R, SETS
 
 name = sys.argv[1]
 N = Path(R) / name / "nu_consensus"

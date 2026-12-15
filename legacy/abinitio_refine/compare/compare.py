@@ -1,10 +1,4 @@
-"""Evaluation only: refined label-free class maps (every refined set, run x K) vs the heterorefinement class maps refined by the SAME route.
- 1. every finished NU map -> deck frame (cx_align_nu.py: rigid fit to $DECK_REF, both hands) -> true hand ([::-1]) x protein mask;
- 2. consensus = particle-weighted mean of the dataset's refined heterorefinement maps; every map refitted on the TMD core onto it (cx_pairfit.py);
- 3. at 10 A inside the envelope, after a linear density scale fit x -> a x + b onto the consensus c0:
-       cc_k = corr(x - c0, class_k - c0)          d2_k = |x - class_k|^2 / |class_a - class_b|^2   (a, b = most different heterorefinement pair)
- 4. per refined set: Hungarian match of its maps to the heterorefinement classes by cc; solid renders of every map.
-Incremental (aligns / fits / renders only new maps).  Usage: compare.py DS [DS ...]   -> $WORK/compare/compare_<DS>.json, $WORK/compare/rend/"""
+"""Evaluation only: refined label-free class maps (every refined set, run x K) vs the heterorefinement class maps refined by the SAME route"""
 import glob, json, os, re, subprocess, sys
 from pathlib import Path
 import numpy as np, mrcfile
@@ -28,14 +22,12 @@ for ds in sys.argv[1:]:
             if done(v["nu"]): items.append(dict(ds=ds, run=run, K=K, k=k, job=v["nu"], n=size, name=f"class {lab}" if run == "hetero" else f"{run} K{K}: {lab}"))
     het = [it for it in items if it["run"] == "hetero"]; nh = len(glob.glob(W + f"refine/{ds}/hetero_K*/cryosparc/*.star"))
     if not het or len(het) < nh: print(ds, f"heterorefinement maps not all refined yet ({len(het)} of {nh})"); continue
-    # 1. deck frame, hand, mask
     raw = {slug(it["name"]): [PD, it["job"]] for it in items if not os.path.exists(AL + f"in_{slug(it['name'])}.mrc")}
     if raw:
         json.dump(dict(out=AL, maps=raw), open(AL + "spec.json", "w")); CX("cx_align_nu.py", SPEC=AL + "spec.json")
         for n in raw:
             if not os.path.exists(AL + f"{n}.mrc"): print("NOT ALIGNED", ds, n, flush=True); continue
             with mrcfile.new(AL + f"in_{n}.mrc", overwrite=True) as h: h.set_data(mrcfile.read(AL + f"{n}.mrc")[::-1].astype(np.float32) * mask); h.voxel_size = apx
-    # 2. consensus and core refit
     cons = AL + "consensus_hetero_mean.mrc"
     if not os.path.exists(cons):
         w = np.array([it["n"] for it in het], float); M = sum(wi * mrcfile.read(AL + f"in_{slug(it['name'])}.mrc").astype(np.float64) for wi, it in zip(w, het)) / w.sum()
@@ -43,7 +35,6 @@ for ds in sys.argv[1:]:
     todo = [f"{AL}fit_{slug(it['name'])}.mrc={AL}in_{slug(it['name'])}.mrc,{cons}" for it in items if os.path.exists(AL + f"in_{slug(it['name'])}.mrc") and not os.path.exists(AL + f"fit_{slug(it['name'])}.mrc")]
     for i in range(0, len(todo), 20): CX("cx_pairfit.py", PAIRS=";".join(todo[i:i + 20]))
     items = [it for it in items if os.path.exists(AL + f"fit_{slug(it['name'])}.mrc")]; het = [it for it in items if it["run"] == "hetero"]
-    # 3. cc_k and d2_k at 10 A
     L = lambda f: lowpass(mrcfile.read(f).astype(np.float32), apx, 10.0)
     Cm = {it["name"][6:]: L(AL + f"fit_{slug(it['name'])}.mrc") for it in het}; c0f = L(cons)
     env = envelope(list(Cm.values()) + [c0f], apx, None, k=1.0, dil=3) > 0.5; c0 = c0f[env].astype(np.float64)
@@ -56,7 +47,6 @@ for ds in sys.argv[1:]:
         x = scaled(L(AL + f"fit_{slug(it['name'])}.mrc"))
         r = dict(it, path=AL + f"fit_{slug(it['name'])}.mrc", cc_diff={k: cc(x - c0, Cx[k] - c0) for k in ks}, d2={k: float(((x - Cx[k]) ** 2).sum() / un) for k in ks}, scale_pair=list(pair))
         r["closest"] = min(r["d2"], key=r["d2"].get); rows.append(r)
-    # 4. matching per refined set
     sets = {}
     for run, K in sorted({(r["run"], r["K"]) for r in rows if r["run"] != "hetero"}):
         S = [r for r in rows if r["run"] == run and r["K"] == K]

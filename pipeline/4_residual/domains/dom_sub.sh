@@ -1,7 +1,4 @@
 #!/bin/bash
-# (11-26) Conditional per-domain residual fits (label-free): inside each window of the J4001 start_free S0 axis (both ends g0 / g8 and the stage-1 pick g4),
-# fit the residual model with the eigen-volumes confined to one domain (masks of dom_fit.sh), against the window's OWN mean map.  K=4, 30 iterations, 50-7 A.
-# Out: pipe/J4001/dom_sub/<win>_<DOM>/ppca_sub*.  Usage: dom_sub.sh GPU
 source "$(dirname "$(readlink -f "$0")")/../../../config/env.sh"; B=$WORK
 O=$B/pipe/J4001/dom_sub; mkdir -p $O; read -r _ STK POS CTF _ <<< "$(grep -E '^J4001 ' $DATASETS)"
 for W in g8 g0 g4; do

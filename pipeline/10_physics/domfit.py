@@ -1,17 +1,4 @@
-"""Step 2 of the physics check: how many PHYSICALLY distinct states are among the own-pose class maps?  Label-free (NO heteroref map or label is read).
-Model: the atomic model that best fit this dataset's CONSENSUS map (env/<DS>/fit_out.txt, chosen as in mp_regions.py: D1557 inward-facing for J4001/J4624,
-6MSM for J2708/J399), moved into the pipeline frame (hand flip undone).  Bodies: CORE = TMD1+TMD2 (reference frame), TMD1 1-380, TMD2 840-1172, NBD1 381-645, NBD2 1173-1480.
-1. Consensus NU map (Fourier-cropped to 128^3, blurred 1 voxel): every body fitted as a rigid body from the model placement, local multi-start search bounded to
-   15 deg / 8 A (all fits are bounded the same way), score = mean density at its atoms.
-2. Every own-pose NU class map and its two half maps: every body refitted locally from its consensus pose.  Descriptor (24 numbers, A): for TMD1/TMD2/NBD1/NBD2
-   the rotation (rotation vector x radius of gyration) and the centroid shift RELATIVE TO THE CORE FRAME, vs the consensus.  Occupancy = mean density at the fitted
-   atoms / the same in the consensus (map scaled to the consensus by least squares).
-3. Fit noise: half-map pose differences, pooled with a 1/n particle scaling: Sigma_fit(map) = S_pool / n + diag((d_A - d_B)^2) / 4.
-4. Thermal width of ONE basin: anisotropic network model (C-alpha, 15 A cutoff, unit springs) of the same model -> descriptor covariance (kT/gamma) L H+ L^T.
-   kT/gamma from the model's B-factors (upper bound: EM B-factors include blurring) and gamma = 1 kcal/mol/A^2 (kT/gamma = 0.59 A^2); a grid 0.1-10 A^2 is reported too.
-5. Two maps are the SAME physical state when their descriptor difference lies inside the 95 % ellipsoid of thermal + fit noise (chi2, 24 dof); states = complete-
-   linkage clusters.  Counted per method per K (seed 0 and seed 1), over the trajectory bins, over the merged finals, and over ALL K maps of a method (K-free count).
-Usage: domfit.py DS -> $MAPS/<DS>_full/phys/domfit.json (per-map fits cached in phys/fits/<key>.json; rerun = incremental)"""
+"""Step 2 of the physics check: how many PHYSICALLY distinct states are among the own-pose class maps?  Label-free (NO heteroref map or label is read)"""
 import json, os, re, sys, time, numpy as np, mrcfile
 from scipy import fft as sfft
 from scipy.ndimage import gaussian_filter, map_coordinates
@@ -62,7 +49,7 @@ def geom(X): c = X.mean(0); return c, float(np.sqrt(((X - c) ** 2).sum(1).mean()
 def move(p, X, c, rg): return (X - c) @ Rotation.from_rotvec(p[:3] / rg).as_matrix().T + c + p[3:]
 
 
-BND = [(-0.26 * 1, 0.26 * 1)] * 3 + [(-8.0, 8.0)] * 3          # local only: rotation <= 15 deg (scaled by rg below), shift <= 8 A (a free search slid NBD1 23 A)
+BND = [(-0.26 * 1, 0.26 * 1)] * 3 + [(-8.0, 8.0)] * 3
 
 
 def fit(v, X, starts=1, spread=(0.0, 0.0)):
@@ -78,7 +65,6 @@ def homog(p, c, rg):
     R = Rotation.from_rotvec(p[:3] / rg).as_matrix(); H = np.eye(4); H[:3, :3] = R; H[:3, 3] = c + p[3:] - R @ c; return H
 
 
-# 1. consensus fit
 col = load_json(D + "cs/collect.json"); c0 = prep(col["nu_all"]["map"]); m90 = c0 > np.quantile(c0, 0.9)
 X0, G0 = {}, {}
 for b in BODY:
@@ -88,7 +74,7 @@ S0 = {b: dens(c0, X0[b]) for b in BODY}
 
 
 def descriptor(v):
-    """24-vector relative to the core frame + 4 occupancies, for map array v (already scaled to the consensus)."""
+    """24-vector relative to the core frame + 4 occupancies, for map array v (already scaled to the consensus)"""
     H = {}; occ = []
     for b in BODY:
         p, s = fit(v, X0[b]); H[b] = homog(p, *G0[b])
@@ -99,7 +85,6 @@ def descriptor(v):
     return d, occ
 
 
-# 2. class maps
 PAT = re.compile(r"^nu_(ica|gmm)(s1)?_(K\d+|traj|def[12]final)_g\d+$")
 keys = sorted(k for k in col if PAT.match(k) and col[k].get("map") and col[k].get("final")); t0 = time.time(); R = {}
 for i, k in enumerate(keys):
@@ -111,11 +96,9 @@ for i, k in enumerate(keys):
     json.dump(out, open(cf, "w")); R[k] = out
     if i % 10 == 0: print(f"  fitted {k} ({i + 1}/{len(keys)}, {time.time() - t0:.0f} s)  occ NBD1 {out['occ_full'][2]:.2f} NBD2 {out['occ_full'][3]:.2f}", flush=True)
 keys = [k for k in keys if k in R and R[k].get("n")]
-# 3. fit noise (pooled 1/n)
 dAB = np.array([np.subtract(R[k]["A"], R[k]["B"]) for k in keys]); nn = np.array([R[k]["n"] for k in keys], float)
 Spool = (dAB[:, :, None] * dAB[:, None, :] * nn[:, None, None]).mean(0) / 4
 SF = {k: Spool / R[k]["n"] + np.diag(dAB[i] ** 2) / 4 for i, k in enumerate(keys)}
-# 4. ANM thermal covariance
 ca = nm == "CA"; Xc = xyz[ca]; rc = res[ca]; n = len(Xc); dv = Xc[:, None] - Xc[None]; r2 = (dv ** 2).sum(-1); mk = (r2 < 15.0 ** 2) & ~np.eye(n, dtype=bool)
 blk = -dv[..., :, None] * dv[..., None, :] / np.where(mk, r2, 1.0)[..., None, None] * mk[..., None, None]
 for i in range(n): blk[i, i] = -blk[i].sum(0)
@@ -142,7 +125,6 @@ for b in DB:
 Lm = np.vstack(Lm); SU = Lm @ Hp @ Lm.T
 print(f"  ANM: {n} C-alpha, kT/gamma from B-factors {ktg_B:.3f} A^2 (gamma = 1 kcal/mol/A^2 -> {ktg_1}); thermal sd per body (A-eq) "
       f"{np.round(np.sqrt(np.diag(SU * ktg_1)).reshape(4, 6).mean(1), 2).tolist()} at gamma 1", flush=True)
-# 5. counting
 CRIT = float(chi2.ppf(0.95, 24))
 
 

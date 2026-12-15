@@ -1,10 +1,8 @@
-"""ChimeraX: place cryoSPARC NU maps (last iteration: map, half A, half B) in the deck frame ($DECK_REF): each map fitted on its own (ab initio maps can come out in either hand; both tried, best correlation
-kept), the same placement applied to its two half maps, all resampled onto the 240 px reference grid -> OUT/<name>{,_hA,_hB}.mrc.
-env SPEC = json {"out": dir, "maps": {name: [project_dir, job]}}. Writes OUT/fit.json. Existing outputs are skipped."""
+"""ChimeraX: place cryoSPARC NU maps (last iteration: map, half A, half B) in the deck frame ($DECK_REF): each map fitted on its own (ab initio maps can come out in either hand; both tried, best correlation"""
 import json, glob, os, re
 from chimerax.core.commands import run
 S = json.load(open(os.environ["SPEC"])); L = S["out"]; os.makedirs(L, exist_ok=True)
-REF = os.environ["DECK_REF"]     # deck-frame reference map (J4001 deck: P25 J1497 class 8)
+REF = os.environ["DECK_REF"]
 fitf = f"{L}/fit.json"; fits_out = json.load(open(fitf)) if os.path.exists(fitf) else {}
 ref = run(session, f"open {REF}")[0]
 ref_lp = run(session, f"volume gaussian #{ref.id_string} sDev 3")
@@ -27,7 +25,7 @@ for name, (pdir, job) in S["maps"].items():
     for hand in ("same", "mirror"):
         m = opn(pre + ".mrc", hand)
         g = run(session, f"volume gaussian #{m.id_string} sDev 3")
-        run(session, f"volume #{g.id_string} encloseVolume 250000 step 2")   # fit on every 2nd voxel (map is 3 A-smoothed)
+        run(session, f"volume #{g.id_string} encloseVolume 250000 step 2")
         fits = run(session, f"fitmap #{g.id_string} inMap #{ref_lp.id_string} metric correlation search 60 placement sr radius 15 clusterAngle 6 clusterShift 3 logFits none")
         b = max(fits, key=lambda x: x.correlation()); b.place_models(session)
         cc = float(b.correlation())

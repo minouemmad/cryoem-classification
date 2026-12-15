@@ -1,9 +1,4 @@
-"""(11-25) Variable-size soft windows along every axis the pipeline produces (label-free).  Axis j = column j of pipe/<DS>/<RUN>/iter2/S_final.npy
-(S0 = the sharpened first axis, r 0.99 with the start; S1, S2 = the next search coordinates).  Particle i is kept with probability exp(-(rank_i - c)^2 / 2 sd^2).
-  stage 1 (position): sd 0.10 (~58k, inside the 23k-113k range where P7 quality was flat on 11-16), centres 0.1 .. 0.9   -> run win_<m>_S<j>, K = 9
-  stage 2 (size):     at the stage-1 pick c*, sd 0.04 0.06 0.08 0.13 0.17 0.22 (+ the stage-1 sd 0.10 map)            -> run win_<m>_S<j>_c<c*>, K = 6
-Writes od/<DS>/<run>_K<K>/{set.json, cryosparc/<DS>_<run>_K<K>_g<k>.star} exactly as od_stars.py does (consensus STAR rows, local 128 px stack).
-Usage: win_build.py DS RUN j stage1  |  win_build.py DS RUN j stage2 CENTRE"""
+"""(11-25) Variable-size soft windows along every axis the pipeline produces (label-free).  Axis j = column j of pipe/<DS>/<RUN>/iter2/S_final.npy"""
 import os
 import json, sys
 from pathlib import Path

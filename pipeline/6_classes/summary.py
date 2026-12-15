@@ -1,7 +1,4 @@
-"""Model / knob comparison: every finished run of a dataset against its base run, at class count K.
-Per run: coordinates kept, elbow, off-blend rule, class sizes, ARI of the particle labels vs the base run, Hungarian-matched class-map cc
-vs the base run (cell half maps, n-weighted, minus the mean), and the share of the main axis found in rounds 1-6 of the search.
-Usage: summary.py DS [BASE=rae_base] [K=3]"""
+"""Model / knob comparison: every finished run of a dataset against its base run, at class count K"""
 import glob, json, os, sys
 from pathlib import Path
 import numpy as np

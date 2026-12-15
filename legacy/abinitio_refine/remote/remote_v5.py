@@ -1,5 +1,3 @@
-# (11-25) label-free class chains on a cryoSPARC v5 instance; exec'd inside `cryosparcm cli` (globals: api, CMD, STATES / STATE, TITLE, STARS, REFP).
-# Params = hudson P17 J451 / J452 (refp.json), SSD cache off; any parameter this version rejects is skipped (recorded per chain).
 import json, os
 P, W, UID = "P41", "W1", "6a1b3216b07a5889f9e0debf"
 def mk(params, **kw):

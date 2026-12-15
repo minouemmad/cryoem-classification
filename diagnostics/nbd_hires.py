@@ -1,8 +1,8 @@
-"""(11-26) NBD1 detail check: per-domain band power (10-6 A) relative to the same domain in the P8 reference, and per-domain corr with P8 at 6 A, for the P8-like maps (EVALUATION ONLY)."""
+"""(11-26) NBD1 detail check: per-domain band power (10-6 A) relative to the same domain in the P8 reference, and per-domain corr with P8 at 6 A, for the P8-like maps (EVALUATION ONLY)"""
 import os
 import json, sys, numpy as np, mrcfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../lib" if "pipeline" in __file__ else "../lib")); from mapdiff import lowpass
-exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "nbd_density.py")).read().split("L = lambda")[0])     # reuse masks (lab, DOM, ap, REF, cons, d)
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "nbd_density.py")).read().split("L = lambda")[0])
 o = json.load(open(R + "model_pipeline/od/nbd_density.json")); p8 = sorted([r for r in o["rows"] if r["closest"] == "P8"], key=lambda r: r["d2"]["P8"])[:8]
 path = {r["name"]: r["path"] for r in d["rows"]}
 def bands(f):
@@ -10,7 +10,7 @@ def bands(f):
 P6, P10, PH = bands(REF["P8"]); C6, C10, CH = bands(cons)
 tm = (lab == 1) | (lab == 3)
 def score(f):
-    l6, l10, hb = bands(f); a, b = np.polyfit(l10[tm], P10[tm], 1)   # scale on TMDs to the P8 ref
+    l6, l10, hb = bands(f); a, b = np.polyfit(l10[tm], P10[tm], 1)
     l6, hb = a * l6 + b, a * hb
     s = {}
     for n, dn in enumerate(DOM, 1):

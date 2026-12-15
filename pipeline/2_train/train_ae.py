@@ -25,7 +25,6 @@ class HetOnlyAE(_Base):
                  activation=nn.ReLU, **kw):
         super().__init__(lattice, qlayers, qdim, players, pdim, in_dim, zdim, encode_mode=encode_mode,
                          activation=activation, **kw)
-        # draws after the decoder's rand_freqs, so the PE matches the VAE run with the same seed
         if encode_mode == "resid":
             self.encoder = ResidLinearMLP(in_dim, qlayers, qdim, zdim, activation)
         elif encode_mode == "mlp":
@@ -38,7 +37,7 @@ class HetOnlyAE(_Base):
         if self.enc_mask is not None:
             img = (x[:, self.enc_mask] for x in img)
         z = self.encoder(*img)
-        return z, torch.zeros_like(z)  # second value only keeps cryoDRGN's (mu, logvar) plumbing
+        return z, torch.zeros_like(z)
 
     def reparameterize(self, mu, logvar):
         return mu
@@ -50,7 +49,6 @@ def loss_function(z_mu, z_logvar, y, ntilts, y_recon, mask, beta, beta_control=N
     if dose_filters is not None:
         y_recon = torch.mul(y_recon, dose_filters[:, mask])
     gen_loss = F.mse_loss(y_recon, y)
-    # logged in cryoDRGN's "kld" slot for monitoring only (not in the loss): mean ||z||^2
     zz = z_mu.detach().pow(2).sum(1).mean()
     return gen_loss, gen_loss, zz
 

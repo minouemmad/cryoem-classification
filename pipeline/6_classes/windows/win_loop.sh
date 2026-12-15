@@ -1,5 +1,4 @@
 #!/bin/bash
-# (11-25) Argon loop: every 30 min score the J4001 axis windows on hudson; queue stage-2 (size) sets as soon as a stage-1 axis is complete; stop when every stage 2 is scored.
 A=/Dedicated/schnieders/maemmad/cryoem-classification/results_cryodrgn/argon_dispatch; B=/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/model_pipeline; PY=/home/mae2183/miniconda3/envs/cryodrgn/bin/python
 SSH="ssh -o ControlPath=$HOME/.ssh/cm-%r@%h -o BatchMode=yes mae2183@hudson.biology.columbia.edu"
 while true; do

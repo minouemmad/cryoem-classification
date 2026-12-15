@@ -1,6 +1,4 @@
-"""Route B results of one dataset (no cryoSPARC needed).  Usage: collect.py D [STATE.json] [HETSET]     D = $MAPS/<DS><TAG>/
-Per reconstruction / local refinement: particles, GSFSC 0.143 resolution (consensus FSC mask and unmasked), NBD1 / TMD density relative to the consensus NU map,
-and - EVALUATION ONLY - cc of (map - consensus) with every heteroref class map made by the SAME route (8 A, envelope, 64^3 grid).  Writes D/cs/collect.json."""
+"""Route B results of one dataset (no cryoSPARC needed).  Usage: collect.py D [STATE.json] [HETSET]     D = $MAPS/<DS><TAG>/"""
 import glob, json, os, sys, numpy as np, mrcfile
 D = sys.argv[1].rstrip("/") + "/"; SF = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else D + "cs/state.json"; HET = sys.argv[3] if len(sys.argv) > 3 else "hetero"
 B = os.environ.get("WORK", "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/model_pipeline") + "/"; MAPS = os.environ.get("MAPS", B + "purify") + "/"; SD = os.environ.get("SETS_DIR", B + "od") + "/"; PD = os.environ.get("CS_PROJECT_DIR", "/data/hCFTR/mae2183/cs_projects/CS-j4001-rae-window-centre-scan-plateau-sizes") + "/"

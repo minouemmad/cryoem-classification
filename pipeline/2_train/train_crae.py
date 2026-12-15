@@ -23,7 +23,7 @@ import torch
 import cryodrgn.commands.train_vae as tv
 from cryodrgn.pose import PoseTracker
 
-import train_rae as tr  # RAE gradient penalty, loss and logging; patched below to act on the free part only
+import train_rae as tr
 
 STATE = tr.STATE
 STATE.update(ind=None, cond=None, zfree=None)
@@ -36,9 +36,9 @@ class HetOnlyCRAE(tv.HetOnlyVAE):
     def encode(self, *img):
         mu, logvar = super().encode(*img)
         zf = STATE["zfree"]
-        if self.training:      # training batch: conditioning rows of the particles PoseTracker.get_pose was just asked for
+        if self.training:
             c = STATE["cond"][STATE["ind"]]
-        else:                  # eval_z: filled in afterwards (eval_z below), particle order known there
+        else:
             c = torch.zeros(mu.size(0), self.zdim - zf, device=mu.device, dtype=mu.dtype)
         return torch.cat([mu[:, :zf], c], 1), logvar
 
@@ -72,7 +72,7 @@ _loss = tr.loss_function
 
 
 def loss_function(z_mu, *a, **k):
-    return _loss(z_mu[:, : STATE["zfree"]], *a, **k)   # 1/2|z|^2 on the free part only
+    return _loss(z_mu[:, : STATE["zfree"]], *a, **k)
 
 
 _eval_z = tv.eval_z

@@ -1,5 +1,4 @@
-"""(11-25) Start dependence: for each dataset and K, refined class maps of every pair of starts (same aligned frame as od_compare: fit_*.mrc), difference from the consensus
-(mean of the heterorefinement fits) inside the protein mask at 10 A, Hungarian match, mean matched cc.  Output od/xstart.json + table."""
+"""(11-25) Start dependence: for each dataset and K, refined class maps of every pair of starts (same aligned frame as od_compare: fit_*.mrc), difference from the consensus"""
 import os
 import json, itertools, numpy as np, mrcfile
 from scipy.optimize import linear_sum_assignment

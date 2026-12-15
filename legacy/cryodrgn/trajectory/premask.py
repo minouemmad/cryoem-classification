@@ -1,6 +1,4 @@
-"""True hand (z flip) x protein mask for the aligned trajectory maps, plus difference-from-mean maps for surface
-colouring. Usage: premask.py TRAJ_DIR
-"""
+"""True hand (z flip) x protein mask for the aligned trajectory maps, plus difference-from-mean maps for surface"""
 import glob, os, sys, json
 import numpy as np, mrcfile
 from scipy.ndimage import gaussian_filter

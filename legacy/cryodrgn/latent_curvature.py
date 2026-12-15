@@ -76,13 +76,11 @@ def main():
     def feat(zz):
         return gaussian_filter(dec(zz), sig)[sel] * wm
 
-    # reference scale: mean decoded volume and RMS distance r of decoded volumes from it
     ref = np.stack([feat(z[i]) for i in rng.choice(N, a.ref_volumes, replace=False)])
     mu = ref.mean(0)
     r = float(np.sqrt(((ref - mu) ** 2).sum(1).mean()))
-    unit = lambda v: v / r      # volume vectors in units of r
+    unit = lambda v: v / r
 
-    # latent PCs, sample points
     zc = z - z.mean(0)
     _, _, Pt = np.linalg.svd(zc[rng.choice(N, 50000, replace=False)], full_matrices=False)
     pts = list(rng.choice(N, a.points, replace=False))
@@ -96,8 +94,8 @@ def main():
     leaves = np.load(a.leaves) if a.leaves else None
 
     def geometry(z0, h_sd, planes):
-        """Jacobian, metric, curvature of the given latent planes (pairs of unit vectors in z units)."""
-        h = h_sd * sd                                     # per-dimension step
+        """Jacobian, metric, curvature of the given latent planes (pairs of unit vectors in z units)"""
+        h = h_sd * sd
         f0 = unit(feat(z0))
         J = np.empty((len(f0), d))
         plus, minus = [], []
@@ -115,7 +113,6 @@ def main():
                    logvol=float(0.5 * np.log(np.clip(lam, 1e-30, None)).sum()), eig=lam.tolist(), K={})
         hs = float(h_sd)
         for name, (u, v) in planes.items():
-            # step along u, v measured in latent sd units (scale-free directions)
             du, dv = u * sd * hs, v * sd * hs
             fu_p, fu_m, fv_p, fv_m = (unit(feat(z0 + x)) for x in (du, -du, dv, -dv))
             fpp, fpm, fmp, fmm = (unit(feat(z0 + x)) for x in (du + dv, du - dv, -du + dv, -du - dv))
@@ -132,7 +129,7 @@ def main():
         z0 = z[row]
         def planes_of(G):
             S = np.diag(sd)
-            _, U = np.linalg.eigh(S @ G @ S)               # metric in latent-sd units
+            _, U = np.linalg.eigh(S @ G @ S)
             U = U[:, ::-1]
             pl = {"metric_top2": (U[:, 0], U[:, 1])}
             q0, q1 = Pt[0] / sd, Pt[1] / sd
@@ -181,7 +178,6 @@ def main():
             summ["by_leaf"][str(L)] = dict(n=len(R), K_top2_median=float(np.median([x["K"]["metric_top2"] for x in R])),
                                            speed_median=float(np.median([x["speed"] for x in R])),
                                            eff_dim_median=float(np.median([x["eff_dim"] for x in R])))
-    # correlations of curvature with speed / density / local dimension
     from scipy.stats import spearmanr
     kt = np.array([x["K"]["metric_top2"] for x in rows])
     summ["spearman_K_top2"] = {k: float(spearmanr(kt, [x[k] for x in rows])[0]) for k in ("speed", "density", "local_dim", "eff_dim")}

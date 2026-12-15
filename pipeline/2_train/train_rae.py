@@ -31,8 +31,6 @@ def run_batch(model, lattice, y, rot, ntilts, ctf_params=None, yr=None):
     if model.training:
         args = STATE["args"]
         coords = lattice.coords[mask]
-        # The Fourier decoder evaluates the top half and mirrors it (Friedel symmetry), so
-        # sample Friedel pairs: top-half points followed by their reversed negatives.
         half = len(coords) // 2
         n = min(args.rae_gp_points // 2, half)
         top = coords[torch.randperm(half, device=coords.device)[:n]]
@@ -59,7 +57,7 @@ def loss_function(z_mu, z_logvar, y, ntilts, y_recon, mask, beta, beta_control=N
     STATE["gp"] = None
     STATE["acc"].append(torch.stack([lz, gp]).detach())
     loss = gen_loss + (args.rae_beta * lz + args.rae_lambda * gp) / mask.sum().float()
-    return loss, gen_loss, lz  # cryoDRGN logs the third value as "kld": here 1/2||z||^2
+    return loss, gen_loss, lz
 
 
 _train_batch = tv.train_batch

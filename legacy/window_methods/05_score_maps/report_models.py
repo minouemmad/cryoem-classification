@@ -1,5 +1,4 @@
-"""Report for the residual-axis split on OTHER latent-space models / settings (J4001): every cryosparc_jobs_kcP17_f_rv_<TAG>.json = two chains (g0 = lower PC1 rank half, g1 = higher rank half) made by re
-Usage: report_models.py -> rv_report.json / rv_report_1122.log"""
+"""Report for the residual-axis split on OTHER latent-space models / settings (J4001): every cryosparc_jobs_kcP17_f_rv_<TAG>.json = two chains (g0 = lower PC1 rank half, g1 = higher rank half) made by re"""
 import glob, json, os, subprocess, sys
 from pathlib import Path
 import numpy as np, mrcfile

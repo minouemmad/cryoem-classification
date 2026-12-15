@@ -1,5 +1,4 @@
-"""True state volumes above the 16 RPC class volumes: classes are back-projected from their particles, matched one-to-one to states,
-low-passed to 8 A inside the envelope, and each contoured to the true map's enclosed volume.   Usage: figure.py WORK CRYOBENCH/Ribosembly OUT.png"""
+"""True state volumes above the 16 RPC class volumes: classes are back-projected from their particles, matched one-to-one to states,"""
 import glob, os, subprocess, sys
 from pathlib import Path
 import numpy as np, mrcfile, matplotlib

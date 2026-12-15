@@ -1,7 +1,4 @@
-"""Signal gate for new RPC main-coordinate variants (criteria fixed BEFORE results were seen).
-Per dataset a variant PASSES if: K_rep >= 3 (classes reproducible across an independent seed, repro.py) AND keep_rounds >= 2 AND ARI vs RPC (start_free) K=4 labels < 0.8 (not a duplicate).
-A variant is FRUITFUL if it passes on >= 3 of 4 datasets AND on more datasets than the random-axis control (randdir).  Existing variants (free, vq, diffmap, mlp) listed for reference.
-Writes $SETS_DIR/variant_gate.json.  Usage: variant_gate.py"""
+"""Signal gate for new RPC main-coordinate variants (criteria fixed BEFORE results were seen)"""
 import json, os, numpy as np
 from sklearn.metrics import adjusted_rand_score
 B = os.environ.get("WORK", "/data/hCFTR/mae2183/cryoem-classification/results_cryodrgn/model_pipeline") + "/"; MAPS = os.environ.get("MAPS", B + "purify") + "/"; SD = os.environ.get("SETS_DIR", B + "od") + "/"; DSS = ["J4001", "J4624", "J2708", "J399"]

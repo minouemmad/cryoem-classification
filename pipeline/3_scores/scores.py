@@ -1,8 +1,5 @@
 #!/usr/bin/env python
-"""Label-free volume-PC scores of every particle for one decoded model.
-Medoid maps -> Gaussian-smoothed (MP_SCFW A FWHM, default 8) correlation features inside MASK64 -> particle-weighted PCA (weight = particles
-nearest each medoid) -> each particle scored by the mean PC value of its k nearest medoids in latent space (k by leave-one-out on the medoids).
-Usage: scores.py DECODED MASK64 OUT_PREFIX [NPC=10]   -> OUT_PREFIX.scores.npy (N x NPC), OUT_PREFIX.json (variance fraction per PC)"""
+"""Label-free volume-PC scores of every particle for one decoded model"""
 import json, os, sys
 from pathlib import Path
 import numpy as np

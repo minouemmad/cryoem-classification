@@ -1,6 +1,4 @@
-"""Append one backup slide per dataset to a deck: the seed-reproducible ICA classes (K = 5), seed 0 on top and the independent seed 1 below,
-paired by map correlation.  DATA as for build_deck_present.py plus seed_match_K5.json.
-Usage: backup_slides.py DATA DECK.pptx"""
+"""Append one backup slide per dataset to a deck: the seed-reproducible ICA classes (K = 5), seed 0 on top and the independent seed 1 below,"""
 import json, os, sys, numpy as np
 from PIL import Image
 from pptx import Presentation

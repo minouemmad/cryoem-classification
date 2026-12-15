@@ -1,19 +1,4 @@
-"""Residual heterogeneity model, label-free: a K-direction linear subspace of what the current coordinates do not explain, fitted to the
-IMAGES (3DVA-style probabilistic PCA by EM; fixed NU poses, CTF, per-image scale, per-shell noise whitening, eigen-volumes kept inside the envelope).
-
-  image_i = a_i CTF_i P_i( m_c(i) + sum_k z_ik u_k ) + noise         m_c = map of the particle's cell (NBM equal-count bins of SCORES column 0)
-  r_i     = whitened (image_i - a_i CTF_i P_i m_c(i)),  band LO-HI A
-  E-step  z_i | r_i ~ N( (W_i W_i^T + I)^-1 W_i r_i , (W_i W_i^T + I)^-1 ),   W_i = [tau_k a_i CTF_i P_i q_k]   (q_k orthonormal, tau_k^2 = variance)
-  M-step  per Fourier voxel a K x K normal equation (sum_i c_i^2 E[z z^T]) u = sum_i c_i r_i E[z] (exact adjoint of the trilinear slicing);
-          eigen-volumes multiplied by the soft envelope in real space and re-orthonormalised (q, tau).
-Two folds: axes learned on one half of the particles give the coefficients of the other half (a particle never helps build the axis it is
-scored on); the folds' subspaces are compared (principal-angle cosines = reproducibility) and aligned by an orthogonal Procrustes rotation.
-Null calibration: the same run on a simulated single-state stack (0_consensus/make_sim_stack.py) or with MCR_NOISENULL=1.
-
-MCR_SUBSET=idx.npy: fit only those particles against their own mean map (conditional / per-window fits); z rows follow idx.
-Usage: residual_ppca.py OUT TAG [K=8] [ITERS=30] [HI=7.0] [LO=50.0]   |   residual_ppca.py selftest
-Env:   MCR_STACK MCR_POSES MCR_CTF, MCR_SCORES (N x d .npy; column 0 defines the cells), MCR_NBM (cells, 20), MCR_FOLDSEED (0), MCR_NOISENULL;
-       OUT/env.npy = 128^3 envelope.   Writes OUT/ppca_TAG_z.npy (out-of-fold coefficients, N x K), OUT/ppca_TAG_eigvol_fold0.npy, OUT/ppca_TAG.txt"""
+"""Residual heterogeneity model, label-free: a K-direction linear subspace of what the current coordinates do not explain, fitted to the"""
 import os, sys, time
 from pathlib import Path
 import numpy as np, torch
@@ -89,7 +74,7 @@ def fit(R, Cw, ROT, rows, K, iters, coords, D, vox, msk, seed, say=print):
     for it in range(iters):
         Q, tau2 = orthonorm(realmask(mstep(R, Cw, ROT, rows, zh, Sig, coords, D, vox), msk, vox))
         zh, Sig = estep(R, Cw, ROT, rows, Q, tau2, coords, D)
-        shrink = 1 - Sig.diagonal(dim1=1, dim2=2).mean(0)          # mean posterior information per axis (0 = prior only)
+        shrink = 1 - Sig.diagonal(dim1=1, dim2=2).mean(0)
         if Qp is not None:
             sv = torch.linalg.svdvals(Qp.reshape(K, -1).double() @ Q.reshape(K, -1).double().T)
             say(f"   iter {it + 1:2d}: subspace cosines vs previous iterate min {float(sv.min()):.4f} mean {float(sv.mean()):.4f} | tau2 "
@@ -154,7 +139,6 @@ if __name__ == "__main__":
     if SUB: pbin = np.zeros(N, int); maps = [bp.hvol(IDX)]; say(f'subset fit: {len(IDX)} particles, reference = the subset mean map')
     else: maps = [bp.hvol(np.where(pbin == k)[0]) for k in range(NBm)]
     say("cell maps done"); N = len(IDX)
-    # ---- whitened residuals of all particles
     R = torch.empty((N, Mb), device=dev); Cw = torch.empty((N, Mb), device=dev); ROT = torch.empty((N, 3, 3), device=dev)
     with torch.no_grad():
         for s in range(0, N, 2000):
@@ -176,7 +160,6 @@ if __name__ == "__main__":
     QQ, TT = [], []
     for f in (0, 1):
         say(f"fold {f}: EM on {len(F[f])} particles"); Q, tau2 = fit(R, Cw, ROT, Ft[f], K, IT, coords, D, vox, msk, seed=f, say=say); QQ.append(Q); TT.append(tau2)
-    # ---- fold agreement (label-free); fold 1's axes rotated onto fold 0's
     M = QQ[0].reshape(K, -1).double() @ QQ[1].reshape(K, -1).double().T; Ua, S, Vh = torch.linalg.svd(M); Rot = (Ua @ Vh).float()
     say("tau2 fold 0:", " ".join(f"{x:.4g}" for x in TT[0].tolist())); say("tau2 fold 1:", " ".join(f"{x:.4g}" for x in TT[1].tolist()))
     say("fold-vs-fold subspace cosines (principal angles):", " ".join(f"{x:.3f}" for x in S.tolist()))
